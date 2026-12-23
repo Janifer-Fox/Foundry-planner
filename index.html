@@ -181,7 +181,6 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
 
 <!-- ================= TAB 1: PLAYERS ================= -->
 <div id="players" class="panel active">
-  <!-- CLOUD CARD -->
   <div class="card" id="cloud-card">
     <div class="flex-between">
       <h3 style="margin:0; font-size:15px;">☁️ Облачная синхронизация (Firebase)</h3>
@@ -512,6 +511,7 @@ const EYE_CLOSED_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17
 
 const STORAGE_KEY = 'foundry_state_v5';
 const FB_CONFIG_KEY = 'foundry_fb_config';
+const ACTIVE_TAB_KEY = 'foundry_active_tab';
 
 let state = {
   players: [],
@@ -537,7 +537,7 @@ let cloudConnected = false;
 let applyingRemote = false;
 let cloudPushTimer = null;
 
-/* ============ БАЗОВЫЕ ХЕЛПЕРЫ (ВОССТАНОВЛЕНЫ) ============ */
+/* ============ БАЗОВЫЕ ХЕЛПЕРЫ ============ */
 function uid(){ return Math.random().toString(36).slice(2,9); }
 
 function isActiveGoing(p){
@@ -565,6 +565,83 @@ function sortArrow(col){
   return playersSort.dir === 1 ? ' ▲' : ' ▼';
 }
 
+/* ============ SCROLL / TAB HELPERS ============ */
+let scrollPreserveDepth = 0;
+
+function isPlayersActive(){
+  const p = document.getElementById('players');
+  return !!(p && p.classList.contains('active'));
+}
+
+function captureScrollState(){
+  const wrap = document.querySelector('#players-list .table-wrap');
+  return {
+    winY: window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0,
+    wrapY: wrap ? wrap.scrollTop : 0,
+    playersActive: isPlayersActive()
+  };
+}
+
+function restoreScrollState(pos){
+  if (!pos) return;
+  const apply = () => {
+    if (pos.playersActive && isPlayersActive()){
+      const wrap = document.querySelector('#players-list .table-wrap');
+      if (wrap && typeof pos.wrapY === 'number'){
+        wrap.scrollTop = pos.wrapY;
+      }
+    }
+    if (typeof pos.winY === 'number'){
+      window.scrollTo(0, pos.winY);
+    }
+  };
+  apply();
+  requestAnimationFrame(() => {
+    apply();
+    requestAnimationFrame(apply);
+  });
+}
+
+function withScrollPreserved(fn){
+  if (scrollPreserveDepth > 0) return fn();
+  const pos = captureScrollState();
+  scrollPreserveDepth++;
+  try {
+    return fn();
+  } finally {
+    scrollPreserveDepth--;
+    if (scrollPreserveDepth === 0) restoreScrollState(pos);
+  }
+}
+
+function activateTab(tabName, save){
+  const tabEl = document.querySelector(`.tab[data-tab="${tabName}"]`);
+  const panelEl = document.getElementById(tabName);
+  if (!tabEl || !panelEl) return;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+  tabEl.classList.add('active');
+  panelEl.classList.add('active');
+  if (save){
+    try{ localStorage.setItem(ACTIVE_TAB_KEY, tabName); }catch(e){}
+  }
+}
+
+function getSavedTab(){
+  try{
+    const t = localStorage.getItem(ACTIVE_TAB_KEY);
+    if (t && document.getElementById(t) && document.querySelector(`.tab[data-tab="${t}"]`)) return t;
+  }catch(e){}
+  return null;
+}
+
+function stableStringify(obj){
+  if (obj === null || typeof obj !== 'object') return JSON.stringify(obj);
+  if (Array.isArray(obj)) return '[' + obj.map(stableStringify).join(',') + ']';
+  const keys = Object.keys(obj).sort();
+  return '{' + keys.map(k => JSON.stringify(k) + ':' + stableStringify(obj[k])).join(',') + '}';
+}
+
 /* ============ CLOUD HELPERS ============ */
 function encodeConfig(config){
   const json = JSON.stringify(config);
@@ -585,7 +662,6 @@ function parseFirebaseConfig(text){
 
   let candidate = trimmed;
 
-  // Если вставили полный код Firebase — вырезаем блок const firebaseConfig = { ... }
   const m = candidate.match(/const\s+firebaseConfig\s*=\s*\{([\s\S]*?)\}\s*;?/);
   if (m){
     candidate = '{' + m[1] + '}';
@@ -597,14 +673,10 @@ function parseFirebaseConfig(text){
     }
   }
 
-  // Убираем комментарии
   candidate = candidate.replace(/\/\/.*$/gm, '');
   candidate = candidate.replace(/\/\*[\s\S]*?\*\//g, '');
-  // Добавляем кавычки к ключам без кавычек
   candidate = candidate.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
-  // Меняем одинарные кавычки значений на двойные (простая эвристика)
   candidate = candidate.replace(/:\s*'([^']*)'/g, ': "$1"');
-  // Убираем висячие запятые
   candidate = candidate.replace(/,\s*}/g, '}');
   candidate = candidate.replace(/;\s*$/,'').trim();
 
@@ -613,7 +685,6 @@ function parseFirebaseConfig(text){
     if (obj && obj.databaseURL) return obj;
   }catch(e){}
 
-  // Запасной вариант — вытащить поля регулярками
   const dbMatch = trimmed.match(/databaseURL\s*:\s*["']([^"']+)["']/);
   if (dbMatch){
     const apiKey = (trimmed.match(/apiKey\s*:\s*["']([^"']+)["']/) || [])[1] || '';
@@ -687,9 +758,16 @@ function attachCloudListener(){
       }
       return;
     }
+    const incoming = normalizeStateObj(val);
+    let same = false;
+    try { same = stableStringify(incoming) === stableStringify(state); } catch(e){}
+    if (same){
+      updateCloudStatusUI('☁️ Синхронизировано с облаком', 'cloud-status-ok');
+      return;
+    }
     applyingRemote = true;
     try{
-      state = normalizeStateObj(val);
+      state = incoming;
       saveLocalOnly();
       renderAll();
       updateCloudStatusUI('☁️ Синхронизировано с облаком', 'cloud-status-ok');
@@ -945,15 +1023,7 @@ function toggleSlot(id, idx, which){
   if (!p[key]) p[key] = [false,false,false,false];
   p[key][idx] = !p[key][idx];
   saveState();
-  const wrap = document.querySelector('#players-list .table-wrap');
-  const scrollTop = wrap ? wrap.scrollTop : 0;
-  const winScroll = window.scrollY;
   renderPlayers();
-  requestAnimationFrame(() => {
-    const wrap2 = document.querySelector('#players-list .table-wrap');
-    if (wrap2) wrap2.scrollTop = scrollTop;
-    window.scrollTo(0, winScroll);
-  });
 }
 function availMismatch(p){
   const a = p.avail || [false,false,false,false];
@@ -1241,25 +1311,36 @@ function getFilteredPlayers(){
 }
 
 function renderPlayers(){
-  const list = document.getElementById('players-list');
-  document.getElementById('player-count').textContent = state.players.length;
-  updateMasterEyeUI();
+  withScrollPreserved(() => {
+    const active = document.activeElement;
+    const activeId = active && active.id ? active.id : null;
+    const list = document.getElementById('players-list');
+    document.getElementById('player-count').textContent = state.players.length;
+    updateMasterEyeUI();
 
-  const filtered = getFilteredPlayers();
-  const hiddenCount = state.players.filter(p=>p.eyeHidden).length;
-  const showHiddenEye = document.getElementById('show-hidden-eye')?.checked || false;
+    const filtered = getFilteredPlayers();
+    const hiddenCount = state.players.filter(p=>p.eyeHidden).length;
+    const showHiddenEye = document.getElementById('show-hidden-eye')?.checked || false;
 
-  if (!filtered.length){
-    if (hiddenCount > 0 && !showHiddenEye) {
-      list.innerHTML = `<div class="card empty-state">Все игроки скрыты глазом (${hiddenCount} чел.) и учитываются в расчётах.<br><br><button class="primary" onclick="toggleMasterEye()">Открыть всех обратно</button></div>`;
-    } else {
-      list.innerHTML = '<div class="card empty-state">Нет игроков под фильтр.</div>';
+    if (!filtered.length){
+      if (hiddenCount > 0 && !showHiddenEye) {
+        list.innerHTML = `<div class="card empty-state">Все игроки скрыты глазом (${hiddenCount} чел.) и учитываются в расчётах.<br><br><button class="primary" onclick="toggleMasterEye()">Открыть всех обратно</button></div>`;
+      } else {
+        list.innerHTML = '<div class="card empty-state">Нет игроков под фильтр.</div>';
+      }
+      return;
     }
-    return;
-  }
 
-  if (playersView === 'table') renderPlayersTable(filtered, list);
-  else renderPlayersCards(filtered, list);
+    if (playersView === 'table') renderPlayersTable(filtered, list);
+    else renderPlayersCards(filtered, list);
+
+    if (activeId){
+      const el = document.getElementById(activeId);
+      if (el && el.offsetParent !== null){
+        try { el.focus({ preventScroll: true }); } catch(e){}
+      }
+    }
+  });
 }
 
 function renderPlayersTable(filtered, list){
@@ -1432,15 +1513,7 @@ function quickStatus(id, status){
   p.status = status;
   p.never = false;
   saveState();
-  const wrap = document.querySelector('#players-list .table-wrap');
-  const scrollTop = wrap ? wrap.scrollTop : 0;
-  const winScroll = window.scrollY;
   renderPlayers();
-  requestAnimationFrame(() => {
-    const wrap2 = document.querySelector('#players-list .table-wrap');
-    if (wrap2) wrap2.scrollTop = scrollTop;
-    window.scrollTo(0, winScroll);
-  });
 }
 function upd(id, field, val){
   const p = state.players.find(x=>x.id===id);
@@ -1555,68 +1628,70 @@ function removePlayerFromEdit(){
 /* ============ RATING ============ */
 function setRatingSort(col){ ratingSort = col; renderRating(); }
 function renderRating(){
-  const allPlayers = [...state.players];
-  const activePlayers = allPlayers.filter(p => p.status !== 'no' && !p.never);
-  const excludedPlayers = allPlayers.filter(p => p.status === 'no' || p.never);
-  const totalBmAll = allPlayers.reduce((s,p)=>s+(Number(p.bm)||0),0);
-  const totalBmActive = activePlayers.reduce((s,p)=>s+(Number(p.bm)||0),0);
-  const excludedBm = totalBmAll - totalBmActive;
-  const totalTroopAll = allPlayers.reduce((s,p)=>s+(Number(p.troopPower)||0),0);
-  const avgBm = allPlayers.length ? totalBmAll / allPlayers.length : 0;
-  const zeroBmPlayers = allPlayers.filter(p => !p.bm || p.bm <= 0);
+  withScrollPreserved(() => {
+    const allPlayers = [...state.players];
+    const activePlayers = allPlayers.filter(p => p.status !== 'no' && !p.never);
+    const excludedPlayers = allPlayers.filter(p => p.status === 'no' || p.never);
+    const totalBmAll = allPlayers.reduce((s,p)=>s+(Number(p.bm)||0),0);
+    const totalBmActive = activePlayers.reduce((s,p)=>s+(Number(p.bm)||0),0);
+    const excludedBm = totalBmAll - totalBmActive;
+    const totalTroopAll = allPlayers.reduce((s,p)=>s+(Number(p.troopPower)||0),0);
+    const avgBm = allPlayers.length ? totalBmAll / allPlayers.length : 0;
+    const zeroBmPlayers = allPlayers.filter(p => !p.bm || p.bm <= 0);
 
-  document.getElementById('rating-stats').innerHTML = `
-    <div class="stat"><div class="stat-val">${allPlayers.length}</div><div class="stat-label">Игроков в базе</div></div>
-    <div class="stat"><div class="stat-val good">${fmtBMM(totalBmAll)}</div><div class="stat-label">Сумма БМ (всего)</div></div>
-    <div class="stat"><div class="stat-val">${fmtBMM(totalBmActive)}</div><div class="stat-label">БМ активных</div></div>
-    <div class="stat"><div class="stat-val">${allPlayers.length ? fmtBMM(avgBm) : '0,00 М'}</div><div class="stat-label">Средний БМ</div></div>
-    <div class="stat"><div class="stat-val">${fmtNumRu(totalTroopAll)}</div><div class="stat-label">Сумма войска</div></div>
-  `;
+    document.getElementById('rating-stats').innerHTML = `
+      <div class="stat"><div class="stat-val">${allPlayers.length}</div><div class="stat-label">Игроков в базе</div></div>
+      <div class="stat"><div class="stat-val good">${fmtBMM(totalBmAll)}</div><div class="stat-label">Сумма БМ (всего)</div></div>
+      <div class="stat"><div class="stat-val">${fmtBMM(totalBmActive)}</div><div class="stat-label">БМ активных</div></div>
+      <div class="stat"><div class="stat-val">${allPlayers.length ? fmtBMM(avgBm) : '0,00 М'}</div><div class="stat-label">Средний БМ</div></div>
+      <div class="stat"><div class="stat-val">${fmtNumRu(totalTroopAll)}</div><div class="stat-label">Сумма войска</div></div>
+    `;
 
-  const warnings = [];
-  if (excludedBm > 0){
-    warnings.push(`Исключено ${excludedPlayers.length} чел. («не идёт»/«не идёт вообще») на сумму ${fmtBMM(excludedBm)}. В «Сумма БМ (всего)» они УЧТЕНЫ.`);
-  }
-  if (zeroBmPlayers.length > 0){
-    warnings.push(`Не заполнен БМ (0) у ${zeroBmPlayers.length} игрок(ов): ${zeroBmPlayers.map(p=>p.nick).slice(0,10).join(', ')}${zeroBmPlayers.length>10?'…':''}`);
-  }
-  document.getElementById('rating-warnings').innerHTML = warnings.length
-    ? `<div class="warning-box" style="margin:0;">⚠️ ${warnings.join('<br>⚠️ ')}</div>` : '';
+    const warnings = [];
+    if (excludedBm > 0){
+      warnings.push(`Исключено ${excludedPlayers.length} чел. («не идёт»/«не идёт вообще») на сумму ${fmtBMM(excludedBm)}. В «Сумма БМ (всего)» они УЧТЕНЫ.`);
+    }
+    if (zeroBmPlayers.length > 0){
+      warnings.push(`Не заполнен БМ (0) у ${zeroBmPlayers.length} игрок(ов): ${zeroBmPlayers.map(p=>p.nick).slice(0,10).join(', ')}${zeroBmPlayers.length>10?'…':''}`);
+    }
+    document.getElementById('rating-warnings').innerHTML = warnings.length
+      ? `<div class="warning-box" style="margin:0;">⚠️ ${warnings.join('<br>⚠️ ')}</div>` : '';
 
-  document.getElementById('arrow-bm').textContent = ratingSort === 'bm' ? '▼' : '';
-  document.getElementById('arrow-troop').textContent = ratingSort === 'troop' ? '▼' : '';
+    document.getElementById('arrow-bm').textContent = ratingSort === 'bm' ? '▼' : '';
+    document.getElementById('arrow-troop').textContent = ratingSort === 'troop' ? '▼' : '';
 
-  const hideNo = document.getElementById('hide-no-in-rating')?.checked || false;
-  const sortedAll = [...allPlayers].sort((a,b) => {
-    if (ratingSort === 'bm') return (Number(b.bm)||0) - (Number(a.bm)||0) || (Number(b.troopPower)||0) - (Number(a.troopPower)||0);
-    return (Number(b.troopPower)||0) - (Number(a.troopPower)||0) || (Number(b.bm)||0) - (Number(a.bm)||0);
+    const hideNo = document.getElementById('hide-no-in-rating')?.checked || false;
+    const sortedAll = [...allPlayers].sort((a,b) => {
+      if (ratingSort === 'bm') return (Number(b.bm)||0) - (Number(a.bm)||0) || (Number(b.troopPower)||0) - (Number(a.troopPower)||0);
+      return (Number(b.troopPower)||0) - (Number(a.troopPower)||0) || (Number(b.bm)||0) - (Number(a.bm)||0);
+    });
+    const rowsData = sortedAll.map((p, idx) => ({ p, rank: idx + 1 }))
+      .filter(({ p }) => !hideNo || (p.status !== 'no' && !p.never));
+
+    const body = document.getElementById('rating-body');
+    if (!rowsData.length){
+      body.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center; padding:30px;">Нет игроков для рейтинга.</td></tr>';
+      return;
+    }
+    body.innerHTML = rowsData.map(({ p, rank }) => {
+      const rankCls = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
+      const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
+      const st = STATUS[p.status] || STATUS.tentative;
+      const leg = p.legion ? `<span class="badge b-main">L${p.legion}</span>` : '';
+      const role = p.role ? `<span class="badge ${p.role==='main'?'b-main':'b-res'}">${p.role==='main'?'ОСН':'ЗАП'}</span>` : '';
+      const isNo = p.status === 'no' || p.never;
+      const noBadge = p.never ? `<span class="badge b-never">Не идёт вообще</span>` : '';
+      const eyeBadge = p.eyeHidden ? `<span class="badge b-eye" title="Отмечен глазом">👁</span>` : '';
+      return `<tr class="${isNo ? 'dim' : ''}">
+        <td class="rank-num ${rankCls}">${medal || rank}</td>
+        <td><strong>${p.nick}</strong> ${p.dm?'<span class="dm-star">★</span>':''} ${eyeBadge}</td>
+        <td class="num" title="${bmTitle(p.bm)}">${fmtBMM(p.bm)}</td>
+        <td class="num">${fmtNumRu(p.troopPower)}</td>
+        <td>${summaryHexes(p)}</td>
+        <td><span class="badge ${st.cls}">${st.label}</span> ${noBadge} ${leg} ${role}</td>
+      </tr>`;
+    }).join('');
   });
-  const rowsData = sortedAll.map((p, idx) => ({ p, rank: idx + 1 }))
-    .filter(({ p }) => !hideNo || (p.status !== 'no' && !p.never));
-
-  const body = document.getElementById('rating-body');
-  if (!rowsData.length){
-    body.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center; padding:30px;">Нет игроков для рейтинга.</td></tr>';
-    return;
-  }
-  body.innerHTML = rowsData.map(({ p, rank }) => {
-    const rankCls = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
-    const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
-    const st = STATUS[p.status] || STATUS.tentative;
-    const leg = p.legion ? `<span class="badge b-main">L${p.legion}</span>` : '';
-    const role = p.role ? `<span class="badge ${p.role==='main'?'b-main':'b-res'}">${p.role==='main'?'ОСН':'ЗАП'}</span>` : '';
-    const isNo = p.status === 'no' || p.never;
-    const noBadge = p.never ? `<span class="badge b-never">Не идёт вообще</span>` : '';
-    const eyeBadge = p.eyeHidden ? `<span class="badge b-eye" title="Отмечен глазом">👁</span>` : '';
-    return `<tr class="${isNo ? 'dim' : ''}">
-      <td class="rank-num ${rankCls}">${medal || rank}</td>
-      <td><strong>${p.nick}</strong> ${p.dm?'<span class="dm-star">★</span>':''} ${eyeBadge}</td>
-      <td class="num" title="${bmTitle(p.bm)}">${fmtBMM(p.bm)}</td>
-      <td class="num">${fmtNumRu(p.troopPower)}</td>
-      <td>${summaryHexes(p)}</td>
-      <td><span class="badge ${st.cls}">${st.label}</span> ${noBadge} ${leg} ${role}</td>
-    </tr>`;
-  }).join('');
 }
 
 /* ============ SLOTS ============ */
@@ -1638,29 +1713,31 @@ function renderTimeFilterOptions(){
   else sel.value = 'all';
 }
 function renderSlots(){
-  renderTimeFilterOptions();
-  for (let i=0;i<4;i++) document.getElementById('slot-'+i).value = state.slots[i];
-  [1,2].forEach(leg => {
-    const sel = document.getElementById('leg'+leg+'-slot');
-    sel.innerHTML = state.slots.map((s,i)=>`<option value="${i}" ${state.legionSlot[leg]===i?'selected':''}>${s}</option>`).join('');
+  withScrollPreserved(() => {
+    renderTimeFilterOptions();
+    for (let i=0;i<4;i++) document.getElementById('slot-'+i).value = state.slots[i];
+    [1,2].forEach(leg => {
+      const sel = document.getElementById('leg'+leg+'-slot');
+      sel.innerHTML = state.slots.map((s,i)=>`<option value="${i}" ${state.legionSlot[leg]===i?'selected':''}>${s}</option>`).join('');
+    });
+    const neverCount = state.players.filter(p=>p.never).length;
+    const activeBase = state.players.filter(p => isActiveGoing(p));
+    const pollRows = state.slots.map((s,i)=>{
+      const total = activeBase.filter(p=>(p.avail||[])[i]).length;
+      const conf = activeBase.filter(p=>(p.avail||[])[i] && p.status==='confirmed').length;
+      return `<div class="kpi"><span><strong>${s}</strong></span><span>Опрос: ${total} (точно ${conf})</span></div>`;
+    }).join('');
+    const eventRows = state.slots.map((s,i)=>{
+      const total = activeBase.filter(p=>(p.availEvent||[])[i]).length;
+      const conf = activeBase.filter(p=>(p.availEvent||[])[i] && p.status==='confirmed').length;
+      const dmc = activeBase.filter(p=>(p.availEvent||[])[i] && p.dm).length;
+      return `<div class="kpi"><span><strong>${s}</strong></span><span>Литейная: ${total} (точно ${conf}, DM ${dmc})</span></div>`;
+    }).join('');
+    document.getElementById('vote-summary').innerHTML =
+      `<div class="muted" style="margin-bottom:6px;"><strong>Опрос (от лидера)</strong></div>${pollRows}` +
+      `<div class="muted" style="margin:10px 0 6px;"><strong>Литейная (в ивенте)</strong></div>${eventRows}` +
+      `<div class="kpi"><span><strong>🚫 Не идёт вообще</strong></span><span>${neverCount}</span></div>`;
   });
-  const neverCount = state.players.filter(p=>p.never).length;
-  const activeBase = state.players.filter(p => isActiveGoing(p));
-  const pollRows = state.slots.map((s,i)=>{
-    const total = activeBase.filter(p=>(p.avail||[])[i]).length;
-    const conf = activeBase.filter(p=>(p.avail||[])[i] && p.status==='confirmed').length;
-    return `<div class="kpi"><span><strong>${s}</strong></span><span>Опрос: ${total} (точно ${conf})</span></div>`;
-  }).join('');
-  const eventRows = state.slots.map((s,i)=>{
-    const total = activeBase.filter(p=>(p.availEvent||[])[i]).length;
-    const conf = activeBase.filter(p=>(p.availEvent||[])[i] && p.status==='confirmed').length;
-    const dmc = activeBase.filter(p=>(p.availEvent||[])[i] && p.dm).length;
-    return `<div class="kpi"><span><strong>${s}</strong></span><span>Литейная: ${total} (точно ${conf}, DM ${dmc})</span></div>`;
-  }).join('');
-  document.getElementById('vote-summary').innerHTML =
-    `<div class="muted" style="margin-bottom:6px;"><strong>Опрос (от лидера)</strong></div>${pollRows}` +
-    `<div class="muted" style="margin:10px 0 6px;"><strong>Литейная (в ивенте)</strong></div>${eventRows}` +
-    `<div class="kpi"><span><strong>🚫 Не идёт вообще</strong></span><span>${neverCount}</span></div>`;
 }
 function saveSlots(){
   for (let i=0;i<4;i++) state.slots[i] = document.getElementById('slot-'+i).value.trim() || state.slots[i];
@@ -1834,53 +1911,55 @@ function optimizeBalance(rerender = true){
 
 /* ============ RENDER BALANCE ============ */
 function renderBalance(){
-  const l1 = state.players.filter(p => p.legion === 1);
-  const l2 = state.players.filter(p => p.legion === 2);
-  const m1 = calcMetrics(l1), m2 = calcMetrics(l2);
-  document.getElementById('l1-time-label').textContent = state.slots[state.legionSlot[1]];
-  document.getElementById('l2-time-label').textContent = state.slots[state.legionSlot[2]];
-  const fmtSignedBM = n => {
-    const sign = n > 0 ? '+' : (n < 0 ? '-' : '');
-    return `${sign}${fmtBMM(Math.abs(n))}`;
-  };
-  const kpiHTML = (m, other) => {
-    const dTroopTop = other ? m.troopTop20 - other.troopTop20 : 0;
-    const dBm = other ? m.bmAll - other.bmAll : 0;
-    const troopCls = Math.abs(dTroopTop) < 1 ? 'delta-good' : (Math.abs(dTroopTop) < 500 ? 'delta-warn' : 'delta-bad');
-    const bmCls = Math.abs(dBm) < 1e6 ? 'delta-good' : (Math.abs(dBm) < 5e6 ? 'delta-warn' : 'delta-bad');
-    const fmtSigned = n => (n > 0 ? '+' : '') + fmtNumRu(n);
-    return `
-      <div class="kpi"><span>Сила войска Топ-20</span><strong>${fmtNumRu(m.troopTop20)} ${other ? `<span class="${troopCls}">(${fmtSigned(dTroopTop)})</span>` : ''}</strong></div>
-      <div class="kpi"><span>Сила войска осн (30)</span><strong>${fmtNumRu(m.troopMain)}</strong></div>
-      <div class="kpi"><span>БМ (общая мощь)</span><strong title="${fmtNumRu(m.bmAll)}">${fmtBMM(m.bmAll)} ${other ? `<span class="${bmCls}" title="${fmtNumRu(dBm)}">(${fmtSignedBM(dBm)})</span>` : ''}</strong></div>
-      <div class="kpi"><span>БМ Топ-20</span><strong title="${fmtNumRu(m.bmTop20)}">${fmtBMM(m.bmTop20)}</strong></div>
-      <div class="kpi"><span>Топка+FC (сумма)</span><strong>${m.furnaceSum}</strong></div>
-      <div class="kpi"><span>Крист. П / К / Л</span><strong>${m.ci} / ${m.cl} / ${m.cm}</strong></div>
-      <div class="kpi"><span>Осн / Зап</span><strong>${m.mainCount} / ${m.resCount}</strong></div>
-      <div class="kpi"><span>DM осн / зап</span><strong>${m.dmMain} / ${m.dmRes}</strong></div>
-    `;
-  };
-  document.getElementById('l1-kpi').innerHTML = kpiHTML(m1, m2);
-  document.getElementById('l2-kpi').innerHTML = kpiHTML(m2, m1);
-  const renderLegionList = arr => arr
-    .sort((a,b)=>(a.role==='main'?0:1)-(b.role==='main'?0:1) || (Number(b.troopPower)||0) - (Number(a.troopPower)||0))
-    .map(p => `
-      <div class="legion-list-item">
-        <div>
-          <span class="badge ${p.role==='main'?'b-main':'b-res'}">${p.role==='main'?'ОСН':'ЗАП'}</span>
-          ${p.nick} ${p.dm?'<span class="dm-star">★</span>':''}
-          ${p.eyeHidden ? `<span class="badge b-eye" title="Отмечена глазом — идёт / проверена">👁 идёт</span>` : ''}
-          <span class="small muted">| Войско: ${fmtNumRu(p.troopPower)} | БМ: <span title="${bmTitle(p.bm)}">${fmtBMM(p.bm)}</span> | П:${p.ci} К:${p.cl} Л:${p.cm}</span>
+  withScrollPreserved(() => {
+    const l1 = state.players.filter(p => p.legion === 1);
+    const l2 = state.players.filter(p => p.legion === 2);
+    const m1 = calcMetrics(l1), m2 = calcMetrics(l2);
+    document.getElementById('l1-time-label').textContent = state.slots[state.legionSlot[1]];
+    document.getElementById('l2-time-label').textContent = state.slots[state.legionSlot[2]];
+    const fmtSignedBM = n => {
+      const sign = n > 0 ? '+' : (n < 0 ? '-' : '');
+      return `${sign}${fmtBMM(Math.abs(n))}`;
+    };
+    const kpiHTML = (m, other) => {
+      const dTroopTop = other ? m.troopTop20 - other.troopTop20 : 0;
+      const dBm = other ? m.bmAll - other.bmAll : 0;
+      const troopCls = Math.abs(dTroopTop) < 1 ? 'delta-good' : (Math.abs(dTroopTop) < 500 ? 'delta-warn' : 'delta-bad');
+      const bmCls = Math.abs(dBm) < 1e6 ? 'delta-good' : (Math.abs(dBm) < 5e6 ? 'delta-warn' : 'delta-bad');
+      const fmtSigned = n => (n > 0 ? '+' : '') + fmtNumRu(n);
+      return `
+        <div class="kpi"><span>Сила войска Топ-20</span><strong>${fmtNumRu(m.troopTop20)} ${other ? `<span class="${troopCls}">(${fmtSigned(dTroopTop)})</span>` : ''}</strong></div>
+        <div class="kpi"><span>Сила войска осн (30)</span><strong>${fmtNumRu(m.troopMain)}</strong></div>
+        <div class="kpi"><span>БМ (общая мощь)</span><strong title="${fmtNumRu(m.bmAll)}">${fmtBMM(m.bmAll)} ${other ? `<span class="${bmCls}" title="${fmtNumRu(dBm)}">(${fmtSignedBM(dBm)})</span>` : ''}</strong></div>
+        <div class="kpi"><span>БМ Топ-20</span><strong title="${fmtNumRu(m.bmTop20)}">${fmtBMM(m.bmTop20)}</strong></div>
+        <div class="kpi"><span>Топка+FC (сумма)</span><strong>${m.furnaceSum}</strong></div>
+        <div class="kpi"><span>Крист. П / К / Л</span><strong>${m.ci} / ${m.cl} / ${m.cm}</strong></div>
+        <div class="kpi"><span>Осн / Зап</span><strong>${m.mainCount} / ${m.resCount}</strong></div>
+        <div class="kpi"><span>DM осн / зап</span><strong>${m.dmMain} / ${m.dmRes}</strong></div>
+      `;
+    };
+    document.getElementById('l1-kpi').innerHTML = kpiHTML(m1, m2);
+    document.getElementById('l2-kpi').innerHTML = kpiHTML(m2, m1);
+    const renderLegionList = arr => arr
+      .sort((a,b)=>(a.role==='main'?0:1)-(b.role==='main'?0:1) || (Number(b.troopPower)||0) - (Number(a.troopPower)||0))
+      .map(p => `
+        <div class="legion-list-item">
+          <div>
+            <span class="badge ${p.role==='main'?'b-main':'b-res'}">${p.role==='main'?'ОСН':'ЗАП'}</span>
+            ${p.nick} ${p.dm?'<span class="dm-star">★</span>':''}
+            ${p.eyeHidden ? `<span class="badge b-eye" title="Отмечена глазом — идёт / проверена">👁 идёт</span>` : ''}
+            <span class="small muted">| Войско: ${fmtNumRu(p.troopPower)} | БМ: <span title="${bmTitle(p.bm)}">${fmtBMM(p.bm)}</span> | П:${p.ci} К:${p.cl} Л:${p.cm}</span>
+          </div>
+          <button class="sm" onclick="movePlayer('${p.id}')" title="Перенести">→</button>
         </div>
-        <button class="sm" onclick="movePlayer('${p.id}')" title="Перенести">→</button>
-      </div>
-    `).join('');
-  document.getElementById('l1-list').innerHTML = renderLegionList(l1);
-  document.getElementById('l2-list').innerHTML = renderLegionList(l2);
-  const un = state.players.filter(p => !p.legion && isActiveGoing(p));
-  document.getElementById('unassigned-list').innerHTML = un.length
-    ? un.map(p => `<span class="badge b-tent" style="margin:2px">${p.nick}${p.eyeHidden?' 👁':''}</span>`).join(' ')
-    : '<span class="muted">Все распределены.</span>';
+      `).join('');
+    document.getElementById('l1-list').innerHTML = renderLegionList(l1);
+    document.getElementById('l2-list').innerHTML = renderLegionList(l2);
+    const un = state.players.filter(p => !p.legion && isActiveGoing(p));
+    document.getElementById('unassigned-list').innerHTML = un.length
+      ? un.map(p => `<span class="badge b-tent" style="margin:2px">${p.nick}${p.eyeHidden?' 👁':''}</span>`).join(' ')
+      : '<span class="muted">Все распределены.</span>';
+  });
 }
 function movePlayer(id){
   const p = state.players.find(x=>x.id===id); if (!p) return;
@@ -1890,48 +1969,50 @@ function movePlayer(id){
 
 /* ============ SWAP SUGGESTIONS ============ */
 function generateSwapSuggestions(){
-  const l1 = state.players.filter(p=>p.legion===1);
-  const l2 = state.players.filter(p=>p.legion===2);
-  const s1 = state.legionSlot[1], s2 = state.legionSlot[2];
-  const box = document.getElementById('swap-suggestions');
-  if (!l1.length || !l2.length){ box.innerHTML = '<span class="muted">Сначала сформируй легионы.</span>'; return; }
-  const m1 = calcMetrics(l1), m2 = calcMetrics(l2);
-  const baseScore = Math.abs(m1.troopTop20-m2.troopTop20)*1.5 + Math.abs(m1.troopMain-m2.troopMain)*0.5 + Math.abs(m1.bmAll-m2.bmAll)/1e6*0.8 + Math.abs(m1.furnaceSum-m2.furnaceSum)*2;
-  const candidates = [];
-  for (const a of l1) for (const b of l2){
-    if (a.role !== b.role) continue;
-    if (isAnchor(a) || isAnchor(b)) continue;
-    if (!(a.availEvent||[])[s2] || !(b.availEvent||[])[s1]) continue;
-    const oldL1 = a.legion, oldL2 = b.legion;
-    a.legion = 2; b.legion = 1;
-    const nl1 = state.players.filter(p=>p.legion===1), nl2 = state.players.filter(p=>p.legion===2);
-    const nm1 = calcMetrics(nl1), nm2 = calcMetrics(nl2);
-    const newScore = Math.abs(nm1.troopTop20-nm2.troopTop20)*1.5 + Math.abs(nm1.troopMain-nm2.troopMain)*0.5 + Math.abs(nm1.bmAll-nm2.bmAll)/1e6*0.8 + Math.abs(nm1.furnaceSum-nm2.furnaceSum)*2;
-    a.legion = oldL1; b.legion = oldL2;
-    if (newScore < baseScore - 1) candidates.push({
-      a, b, newScore,
-      tDiffBefore: m1.troopTop20-m2.troopTop20, tDiffAfter: nm1.troopTop20-nm2.troopTop20,
-      bmDiffBefore: m1.bmAll-m2.bmAll, bmDiffAfter: nm1.bmAll-nm2.bmAll
-    });
-  }
-  candidates.sort((x,y)=>x.newScore-y.newScore);
-  const top = candidates.slice(0,8);
-  if (!top.length){ box.innerHTML = '<span class="muted">Улучшающих обменов не найдено.</span>'; return; }
-  const fmt = n => (n>0?'+':'') + fmtNumRu(Math.round(n));
-  const dcls = v => Math.abs(v)<1e6?'delta-good':(Math.abs(v)<5e6?'delta-warn':'delta-bad');
-  box.innerHTML = top.map(c => `
-    <div class="swap-item">
-      <div class="flex-between">
-        <div><strong>${c.a.nick}</strong> ${c.a.dm?'★':''} ${c.a.eyeHidden?'<span class="badge b-eye">👁</span>':''} (L1, ${c.a.role==='main'?'осн':'зап'}, войско ${fmtNumRu(c.a.troopPower)})
-          ⇄ <strong>${c.b.nick}</strong> ${c.b.dm?'★':''} ${c.b.eyeHidden?'<span class="badge b-eye">👁</span>':''} (L2, ${c.b.role==='main'?'осн':'зап'}, войско ${fmtNumRu(c.b.troopPower)})</div>
-        <button class="primary sm" onclick="applySwap('${c.a.id}','${c.b.id}')">Применить</button>
+  withScrollPreserved(() => {
+    const l1 = state.players.filter(p=>p.legion===1);
+    const l2 = state.players.filter(p=>p.legion===2);
+    const s1 = state.legionSlot[1], s2 = state.legionSlot[2];
+    const box = document.getElementById('swap-suggestions');
+    if (!l1.length || !l2.length){ box.innerHTML = '<span class="muted">Сначала сформируй легионы.</span>'; return; }
+    const m1 = calcMetrics(l1), m2 = calcMetrics(l2);
+    const baseScore = Math.abs(m1.troopTop20-m2.troopTop20)*1.5 + Math.abs(m1.troopMain-m2.troopMain)*0.5 + Math.abs(m1.bmAll-m2.bmAll)/1e6*0.8 + Math.abs(m1.furnaceSum-m2.furnaceSum)*2;
+    const candidates = [];
+    for (const a of l1) for (const b of l2){
+      if (a.role !== b.role) continue;
+      if (isAnchor(a) || isAnchor(b)) continue;
+      if (!(a.availEvent||[])[s2] || !(b.availEvent||[])[s1]) continue;
+      const oldL1 = a.legion, oldL2 = b.legion;
+      a.legion = 2; b.legion = 1;
+      const nl1 = state.players.filter(p=>p.legion===1), nl2 = state.players.filter(p=>p.legion===2);
+      const nm1 = calcMetrics(nl1), nm2 = calcMetrics(nl2);
+      const newScore = Math.abs(nm1.troopTop20-nm2.troopTop20)*1.5 + Math.abs(nm1.troopMain-nm2.troopMain)*0.5 + Math.abs(nm1.bmAll-nm2.bmAll)/1e6*0.8 + Math.abs(nm1.furnaceSum-nm2.furnaceSum)*2;
+      a.legion = oldL1; b.legion = oldL2;
+      if (newScore < baseScore - 1) candidates.push({
+        a, b, newScore,
+        tDiffBefore: m1.troopTop20-m2.troopTop20, tDiffAfter: nm1.troopTop20-nm2.troopTop20,
+        bmDiffBefore: m1.bmAll-m2.bmAll, bmDiffAfter: nm1.bmAll-nm2.bmAll
+      });
+    }
+    candidates.sort((x,y)=>x.newScore-y.newScore);
+    const top = candidates.slice(0,8);
+    if (!top.length){ box.innerHTML = '<span class="muted">Улучшающих обменов не найдено.</span>'; return; }
+    const fmt = n => (n>0?'+':'') + fmtNumRu(Math.round(n));
+    const dcls = v => Math.abs(v)<1e6?'delta-good':(Math.abs(v)<5e6?'delta-warn':'delta-bad');
+    box.innerHTML = top.map(c => `
+      <div class="swap-item">
+        <div class="flex-between">
+          <div><strong>${c.a.nick}</strong> ${c.a.dm?'★':''} ${c.a.eyeHidden?'<span class="badge b-eye">👁</span>':''} (L1, ${c.a.role==='main'?'осн':'зап'}, войско ${fmtNumRu(c.a.troopPower)})
+            ⇄ <strong>${c.b.nick}</strong> ${c.b.dm?'★':''} ${c.b.eyeHidden?'<span class="badge b-eye">👁</span>':''} (L2, ${c.b.role==='main'?'осн':'зап'}, войско ${fmtNumRu(c.b.troopPower)})</div>
+          <button class="primary sm" onclick="applySwap('${c.a.id}','${c.b.id}')">Применить</button>
+        </div>
+        <div class="small" style="margin-top:3px;">
+          Войско Топ-20: <span class="${dcls(c.tDiffBefore)}">${fmt(c.tDiffBefore)}</span> → <span class="${dcls(c.tDiffAfter)}">${fmt(c.tDiffAfter)}</span> |
+          БМ: <span title="${fmtNumRu(c.bmDiffBefore)}">${fmt(c.bmDiffBefore)}</span> → <span title="${fmtNumRu(c.bmDiffAfter)}">${fmt(c.bmDiffAfter)}</span>
+        </div>
       </div>
-      <div class="small" style="margin-top:3px;">
-        Войско Топ-20: <span class="${dcls(c.tDiffBefore)}">${fmt(c.tDiffBefore)}</span> → <span class="${dcls(c.tDiffAfter)}">${fmt(c.tDiffAfter)}</span> |
-        БМ: <span title="${fmtNumRu(c.bmDiffBefore)}">${fmt(c.bmDiffBefore)}</span> → <span title="${fmtNumRu(c.bmDiffAfter)}">${fmt(c.bmDiffAfter)}</span>
-      </div>
-    </div>
-  `).join('');
+    `).join('');
+  });
 }
 function applySwap(id1, id2){
   const a = state.players.find(p=>p.id===id1), b = state.players.find(p=>p.id===id2);
@@ -1967,172 +2048,173 @@ function fmtSlotList(arr){
   return times.length ? times.join(', ') : '—';
 }
 function renderStats(){
-  if (!document.getElementById('stats-overview')) return;
-  const all = state.players;
-  const active = all.filter(isActiveGoing);
-  const byStatus = {
-    confirmed: all.filter(p => !p.never && p.status === 'confirmed').length,
-    tentative: all.filter(p => !p.never && p.status === 'tentative').length,
-    no: all.filter(p => !p.never && p.status === 'no').length,
-    vacation: all.filter(p => !p.never && p.status === 'vacation').length,
-    never: all.filter(p => p.never).length
-  };
-  const withDm = all.filter(p => p.dm).length;
-  const zeroTroop = all.filter(p => !(Number(p.troopPower)||0)).length;
-  const zeroBm = all.filter(p => !(Number(p.bm)||0)).length;
-  const totalBm = all.reduce((s,p)=>s+(Number(p.bm)||0),0);
-  const totalTroop = all.reduce((s,p)=>s+(Number(p.troopPower)||0),0);
-  document.getElementById('stats-overview').innerHTML = `
-    <div class="stat"><div class="stat-val">${all.length}</div><div class="stat-label">Всего</div></div>
-    <div class="stat"><div class="stat-val good">${byStatus.confirmed}</div><div class="stat-label">Точно идёт</div></div>
-    <div class="stat"><div class="stat-val">${byStatus.tentative}</div><div class="stat-label">Под вопросом</div></div>
-    <div class="stat"><div class="stat-val">${byStatus.no + byStatus.never}</div><div class="stat-label">Не идёт</div></div>
-    <div class="stat"><div class="stat-val">${withDm}</div><div class="stat-label">★ DM</div></div>
-    <div class="stat"><div class="stat-val">${fmtBMM(totalBm)}</div><div class="stat-label">Сумма БМ</div></div>
-    <div class="stat"><div class="stat-val">${fmtNumRu(totalTroop)}</div><div class="stat-label">Сумма войска</div></div>
-    <div class="stat"><div class="stat-val">${zeroBm}</div><div class="stat-label">Без БМ</div></div>
-    <div class="stat"><div class="stat-val">${zeroTroop}</div><div class="stat-label">Без войска</div></div>
-  `;
-  const maxSt = Math.max(1, ...Object.values(byStatus));
-  const stRows = [
-    ['Точно идёт', byStatus.confirmed, 'status-conf'],
-    ['Под вопросом', byStatus.tentative, 'status-tent'],
-    ['Не идёт', byStatus.no, 'status-no'],
-    ['Отпуск', byStatus.vacation, 'status-vac'],
-    ['Не идёт вообще', byStatus.never, 'status-never']
-  ].map(([lab, n, cls]) => `
-    <div class="bar-row">
-      <div class="bar-label">${lab}</div>
-      <div class="bar-track"><div class="bar-fill ${cls}" style="width:${(n/maxSt)*100}%"></div></div>
-      <div class="bar-val">${n}</div>
-    </div>
-  `).join('');
-  document.getElementById('stats-status-chart').innerHTML = stRows;
-  let same = 0, mismatch = 0, onlyPoll = 0, onlyEvent = 0, noneBoth = 0;
-  active.forEach(p => {
-    const pc = countAvail(p.avail), ec = countAvail(p.availEvent);
-    if (pc === 0 && ec === 0) noneBoth++;
-    else if (pc > 0 && ec === 0) onlyPoll++;
-    else if (pc === 0 && ec > 0) onlyEvent++;
-    else if (availMismatch(p)) mismatch++;
-    else same++;
-  });
-  document.getElementById('stats-compare-summary').innerHTML = `
-    <div class="cmp-grid">
-      <div class="cmp-item"><div class="cmp-val" style="color:var(--good)">${same}</div><div class="cmp-label">Совпадают</div></div>
-      <div class="cmp-item"><div class="cmp-val" style="color:var(--warn)">${mismatch}</div><div class="cmp-label">Разные слоты</div></div>
-      <div class="cmp-item"><div class="cmp-val">${onlyPoll}</div><div class="cmp-label">Только опрос</div></div>
-      <div class="cmp-item"><div class="cmp-val">${onlyEvent}</div><div class="cmp-label">Только Литейная</div></div>
-      <div class="cmp-item"><div class="cmp-val" style="color:var(--bad)">${noneBoth}</div><div class="cmp-label">Нет нигде</div></div>
-    </div>
-    <div class="muted small" style="margin-top:8px;">Считаются только активные (точно / под вопросом)</div>
-  `;
-  const pollCounts = [0,1,2,3].map(i => active.filter(p => (p.avail||[])[i]).length);
-  const eventCounts = [0,1,2,3].map(i => active.filter(p => (p.availEvent||[])[i]).length);
-  const maxT = Math.max(1, ...pollCounts, ...eventCounts);
-  document.getElementById('stats-time-chart').innerHTML = `
-    <div class="chart-legend"><span class="leg-poll">Опрос</span><span class="leg-event">Литейная</span></div>
-    ${state.slots.map((s,i) => `
+  withScrollPreserved(() => {
+    if (!document.getElementById('stats-overview')) return;
+    const all = state.players;
+    const active = all.filter(isActiveGoing);
+    const byStatus = {
+      confirmed: all.filter(p => !p.never && p.status === 'confirmed').length,
+      tentative: all.filter(p => !p.never && p.status === 'tentative').length,
+      no: all.filter(p => !p.never && p.status === 'no').length,
+      vacation: all.filter(p => !p.never && p.status === 'vacation').length,
+      never: all.filter(p => p.never).length
+    };
+    const withDm = all.filter(p => p.dm).length;
+    const zeroTroop = all.filter(p => !(Number(p.troopPower)||0)).length;
+    const zeroBm = all.filter(p => !(Number(p.bm)||0)).length;
+    const totalBm = all.reduce((s,p)=>s+(Number(p.bm)||0),0);
+    const totalTroop = all.reduce((s,p)=>s+(Number(p.troopPower)||0),0);
+    document.getElementById('stats-overview').innerHTML = `
+      <div class="stat"><div class="stat-val">${all.length}</div><div class="stat-label">Всего</div></div>
+      <div class="stat"><div class="stat-val good">${byStatus.confirmed}</div><div class="stat-label">Точно идёт</div></div>
+      <div class="stat"><div class="stat-val">${byStatus.tentative}</div><div class="stat-label">Под вопросом</div></div>
+      <div class="stat"><div class="stat-val">${byStatus.no + byStatus.never}</div><div class="stat-label">Не идёт</div></div>
+      <div class="stat"><div class="stat-val">${withDm}</div><div class="stat-label">★ DM</div></div>
+      <div class="stat"><div class="stat-val">${fmtBMM(totalBm)}</div><div class="stat-label">Сумма БМ</div></div>
+      <div class="stat"><div class="stat-val">${fmtNumRu(totalTroop)}</div><div class="stat-label">Сумма войска</div></div>
+      <div class="stat"><div class="stat-val">${zeroBm}</div><div class="stat-label">Без БМ</div></div>
+      <div class="stat"><div class="stat-val">${zeroTroop}</div><div class="stat-label">Без войска</div></div>
+    `;
+    const maxSt = Math.max(1, ...Object.values(byStatus));
+    const stRows = [
+      ['Точно идёт', byStatus.confirmed, 'status-conf'],
+      ['Под вопросом', byStatus.tentative, 'status-tent'],
+      ['Не идёт', byStatus.no, 'status-no'],
+      ['Отпуск', byStatus.vacation, 'status-vac'],
+      ['Не идёт вообще', byStatus.never, 'status-never']
+    ].map(([lab, n, cls]) => `
       <div class="bar-row">
-        <div class="bar-label">${s}</div>
-        <div class="bar-pair">
-          <div class="bar-track"><div class="bar-fill poll" style="width:${(pollCounts[i]/maxT)*100}%"></div></div>
-          <div class="bar-track"><div class="bar-fill event" style="width:${(eventCounts[i]/maxT)*100}%"></div></div>
-        </div>
-        <div class="bar-val" title="Опрос / Литейная">${pollCounts[i]}/${eventCounts[i]}</div>
+        <div class="bar-label">${lab}</div>
+        <div class="bar-track"><div class="bar-fill ${cls}" style="width:${(n/maxSt)*100}%"></div></div>
+        <div class="bar-val">${n}</div>
       </div>
-    `).join('')}
-  `;
-  const s1 = state.legionSlot[1], s2 = state.legionSlot[2];
-  let only1 = 0, only2 = 0, both = 0, none = 0;
-  active.forEach(p => {
-    const ev = p.availEvent || [];
-    const a1 = !!ev[s1], a2 = !!ev[s2];
-    if (a1 && a2) both++;
-    else if (a1) only1++;
-    else if (a2) only2++;
-    else none++;
-  });
-  const cap1 = only1 + both, cap2 = only2 + both;
-  document.getElementById('stats-legion-ready').innerHTML = `
-    <div class="kpi"><span>Легион 1 (${state.slots[s1]})</span><strong>только ${only1} + оба ${both} = до ${cap1} чел.</strong></div>
-    <div class="kpi"><span>Легион 2 (${state.slots[s2]})</span><strong>только ${only2} + оба ${both} = до ${cap2} чел.</strong></div>
-    <div class="kpi"><span>Могут оба времени</span><strong>${both}</strong></div>
-    <div class="kpi"><span>Нет времени под легионы</span><strong style="color:${none?'var(--bad)':'var(--good)'}">${none}</strong></div>
-    <div class="muted small" style="margin-top:6px;">Нужно по 40 на легион (30+10). ${cap1 >= 40 && cap2 >= 40 ? '✅ Людей хватает по времени.' : '⚠️ Может не хватить на полный состав.'}</div>
-  `;
-  const mf = document.getElementById('stats-mismatch-filter')?.value || 'all';
-  const rows = active.filter(p => {
-    const pc = countAvail(p.avail), ec = countAvail(p.availEvent);
-    const mm = availMismatch(p);
-    if (mf === 'only-poll') return pc > 0 && ec === 0;
-    if (mf === 'only-event') return pc === 0 && ec > 0;
-    if (mf === 'diff') return pc > 0 && ec > 0 && mm;
-    if (mf === 'none-both') return pc === 0 && ec === 0;
-    return (pc === 0 && ec === 0) || (pc > 0 && ec === 0) || (pc === 0 && ec > 0) || mm;
-  }).sort((a,b) => (a.nick||'').localeCompare(b.nick||'', 'ru'));
-  const body = document.getElementById('stats-mismatch-body');
-  if (!rows.length) {
-    body.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:20px;">Расхождений нет 👍</td></tr>';
-  } else {
-    body.innerHTML = rows.map(p => {
+    `).join('');
+    document.getElementById('stats-status-chart').innerHTML = stRows;
+    let same = 0, mismatch = 0, onlyPoll = 0, onlyEvent = 0, noneBoth = 0;
+    active.forEach(p => {
       const pc = countAvail(p.avail), ec = countAvail(p.availEvent);
-      let diff = '';
-      if (pc === 0 && ec === 0) diff = 'нет нигде';
-      else if (pc > 0 && ec === 0) diff = 'только опрос';
-      else if (pc === 0 && ec > 0) diff = 'только Литейная';
-      else diff = 'разные слоты';
-      const st = STATUS[p.status] || STATUS.tentative;
-      return `<tr>
-        <td><strong>${p.nick}</strong>${p.dm?' <span class="dm-star">★</span>':''}</td>
-        <td><span class="badge ${st.cls}">${st.label}</span></td>
-        <td>${fmtSlotList(p.avail)}</td>
-        <td>${fmtSlotList(p.availEvent)}</td>
-        <td><span class="badge b-notime">${diff}</span></td>
-      </tr>`;
-    }).join('');
-  }
-  const buckets = [
-    { lab: '0', min: 0, max: 0.01 },
-    { lab: '0–1', min: 0.01, max: 1 },
-    { lab: '1–1.5', min: 1, max: 1.5 },
-    { lab: '1.5–2', min: 1.5, max: 2 },
-    { lab: '2–2.5', min: 2, max: 2.5 },
-    { lab: '2.5–3', min: 2.5, max: 3 },
-    { lab: '3–4', min: 3, max: 4 },
-    { lab: '4+', min: 4, max: 999 }
-  ];
-  const counts = buckets.map(b => active.filter(p => {
-    const t = Number(p.troopPower)||0;
-    return t >= b.min && t < b.max;
-  }).length);
-  const maxB = Math.max(1, ...counts);
-  document.getElementById('stats-troop-chart').innerHTML = buckets.map((b,i) => `
-    <div class="bar-row">
-      <div class="bar-label">${b.lab}</div>
-      <div class="bar-track"><div class="bar-fill troop" style="width:${(counts[i]/maxB)*100}%"></div></div>
-      <div class="bar-val">${counts[i]}</div>
-    </div>
-  `).join('');
+      if (pc === 0 && ec === 0) noneBoth++;
+      else if (pc > 0 && ec === 0) onlyPoll++;
+      else if (pc === 0 && ec > 0) onlyEvent++;
+      else if (availMismatch(p)) mismatch++;
+      else same++;
+    });
+    document.getElementById('stats-compare-summary').innerHTML = `
+      <div class="cmp-grid">
+        <div class="cmp-item"><div class="cmp-val" style="color:var(--good)">${same}</div><div class="cmp-label">Совпадают</div></div>
+        <div class="cmp-item"><div class="cmp-val" style="color:var(--warn)">${mismatch}</div><div class="cmp-label">Разные слоты</div></div>
+        <div class="cmp-item"><div class="cmp-val">${onlyPoll}</div><div class="cmp-label">Только опрос</div></div>
+        <div class="cmp-item"><div class="cmp-val">${onlyEvent}</div><div class="cmp-label">Только Литейная</div></div>
+        <div class="cmp-item"><div class="cmp-val" style="color:var(--bad)">${noneBoth}</div><div class="cmp-label">Нет нигде</div></div>
+      </div>
+      <div class="muted small" style="margin-top:8px;">Считаются только активные (точно / под вопросом)</div>
+    `;
+    const pollCounts = [0,1,2,3].map(i => active.filter(p => (p.avail||[])[i]).length);
+    const eventCounts = [0,1,2,3].map(i => active.filter(p => (p.availEvent||[])[i]).length);
+    const maxT = Math.max(1, ...pollCounts, ...eventCounts);
+    document.getElementById('stats-time-chart').innerHTML = `
+      <div class="chart-legend"><span class="leg-poll">Опрос</span><span class="leg-event">Литейная</span></div>
+      ${state.slots.map((s,i) => `
+        <div class="bar-row">
+          <div class="bar-label">${s}</div>
+          <div class="bar-pair">
+            <div class="bar-track"><div class="bar-fill poll" style="width:${(pollCounts[i]/maxT)*100}%"></div></div>
+            <div class="bar-track"><div class="bar-fill event" style="width:${(eventCounts[i]/maxT)*100}%"></div></div>
+          </div>
+          <div class="bar-val" title="Опрос / Литейная">${pollCounts[i]}/${eventCounts[i]}</div>
+        </div>
+      `).join('')}
+    `;
+    const s1 = state.legionSlot[1], s2 = state.legionSlot[2];
+    let only1 = 0, only2 = 0, both = 0, none = 0;
+    active.forEach(p => {
+      const ev = p.availEvent || [];
+      const a1 = !!ev[s1], a2 = !!ev[s2];
+      if (a1 && a2) both++;
+      else if (a1) only1++;
+      else if (a2) only2++;
+      else none++;
+    });
+    const cap1 = only1 + both, cap2 = only2 + both;
+    document.getElementById('stats-legion-ready').innerHTML = `
+      <div class="kpi"><span>Легион 1 (${state.slots[s1]})</span><strong>только ${only1} + оба ${both} = до ${cap1} чел.</strong></div>
+      <div class="kpi"><span>Легион 2 (${state.slots[s2]})</span><strong>только ${only2} + оба ${both} = до ${cap2} чел.</strong></div>
+      <div class="kpi"><span>Могут оба времени</span><strong>${both}</strong></div>
+      <div class="kpi"><span>Нет времени под легионы</span><strong style="color:${none?'var(--bad)':'var(--good)'}">${none}</strong></div>
+      <div class="muted small" style="margin-top:6px;">Нужно по 40 на легион (30+10). ${cap1 >= 40 && cap2 >= 40 ? '✅ Людей хватает по времени.' : '⚠️ Может не хватить на полный состав.'}</div>
+    `;
+    const mf = document.getElementById('stats-mismatch-filter')?.value || 'all';
+    const rows = active.filter(p => {
+      const pc = countAvail(p.avail), ec = countAvail(p.availEvent);
+      const mm = availMismatch(p);
+      if (mf === 'only-poll') return pc > 0 && ec === 0;
+      if (mf === 'only-event') return pc === 0 && ec > 0;
+      if (mf === 'diff') return pc > 0 && ec > 0 && mm;
+      if (mf === 'none-both') return pc === 0 && ec === 0;
+      return (pc === 0 && ec === 0) || (pc > 0 && ec === 0) || (pc === 0 && ec > 0) || mm;
+    }).sort((a,b) => (a.nick||'').localeCompare(b.nick||'', 'ru'));
+    const body = document.getElementById('stats-mismatch-body');
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:20px;">Расхождений нет 👍</td></tr>';
+    } else {
+      body.innerHTML = rows.map(p => {
+        const pc = countAvail(p.avail), ec = countAvail(p.availEvent);
+        let diff = '';
+        if (pc === 0 && ec === 0) diff = 'нет нигде';
+        else if (pc > 0 && ec === 0) diff = 'только опрос';
+        else if (pc === 0 && ec > 0) diff = 'только Литейная';
+        else diff = 'разные слоты';
+        const st = STATUS[p.status] || STATUS.tentative;
+        return `<tr>
+          <td><strong>${p.nick}</strong>${p.dm?' <span class="dm-star">★</span>':''}</td>
+          <td><span class="badge ${st.cls}">${st.label}</span></td>
+          <td>${fmtSlotList(p.avail)}</td>
+          <td>${fmtSlotList(p.availEvent)}</td>
+          <td><span class="badge b-notime">${diff}</span></td>
+        </tr>`;
+      }).join('');
+    }
+    const buckets = [
+      { lab: '0', min: 0, max: 0.01 },
+      { lab: '0–1', min: 0.01, max: 1 },
+      { lab: '1–1.5', min: 1, max: 1.5 },
+      { lab: '1.5–2', min: 1.5, max: 2 },
+      { lab: '2–2.5', min: 2, max: 2.5 },
+      { lab: '2.5–3', min: 2.5, max: 3 },
+      { lab: '3–4', min: 3, max: 4 },
+      { lab: '4+', min: 4, max: 999 }
+    ];
+    const counts = buckets.map(b => active.filter(p => {
+      const t = Number(p.troopPower)||0;
+      return t >= b.min && t < b.max;
+    }).length);
+    const maxB = Math.max(1, ...counts);
+    document.getElementById('stats-troop-chart').innerHTML = buckets.map((b,i) => `
+      <div class="bar-row">
+        <div class="bar-label">${b.lab}</div>
+        <div class="bar-track"><div class="bar-fill troop" style="width:${(counts[i]/maxB)*100}%"></div></div>
+        <div class="bar-val">${counts[i]}</div>
+      </div>
+    `).join('');
+  });
 }
 
 function renderAll(){
-  renderPlayers();
-  renderStats();
-  renderRating();
-  renderSlots();
-  renderBalance();
-  generateSwapSuggestions();
-  updateHeaderStatus();
+  withScrollPreserved(() => {
+    renderPlayers();
+    renderStats();
+    renderRating();
+    renderSlots();
+    renderBalance();
+    generateSwapSuggestions();
+    updateHeaderStatus();
+  });
 }
 
 /* ============ TABS ============ */
 document.querySelectorAll('.tab').forEach(t => {
   t.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
-    document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
-    t.classList.add('active');
-    document.getElementById(t.dataset.tab).classList.add('active');
+    activateTab(t.dataset.tab, true);
   });
 });
 
@@ -2155,6 +2237,8 @@ document.getElementById('add-modal').addEventListener('keydown', e => {
 /* ============ INIT ============ */
 fillFurnaceSelect();
 loadState();
+const savedTab = getSavedTab();
+if (savedTab) activateTab(savedTab, false);
 renderAll();
 
 // Cloud init
