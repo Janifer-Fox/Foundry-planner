@@ -142,24 +142,17 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
 .rank-1{color:#ffd36b}.rank-2{color:#cfdcf0}.rank-3{color:#eca877}
 
 /* ГЛАЗ / СКРЫТИЕ */
-.eye-btn{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:25px;height:25px;padding:0;border-radius:6px;border:1px solid transparent;
-  background:transparent;color:var(--muted);cursor:pointer;vertical-align:middle;margin-right:4px;
-  transition:all .15s ease;
-}
+.eye-btn{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;padding:0;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;vertical-align:middle;margin-right:4px;transition:all .15s ease}
 .eye-btn:hover{background:var(--card2);color:var(--accent);border-color:var(--border2)}
 .eye-btn.is-hidden{color:#ff8c98;background:#55283f;border-color:#8f4a63}
 .eye-btn svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .master-eye-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:13px}
 .master-eye-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .row-slide-down{animation:slideDownHide .28s ease forwards;pointer-events:none}
-@keyframes slideDownHide{
-  0%{opacity:1;transform:translateY(0)}
-  100%{opacity:0;transform:translateY(16px)}
-}
+@keyframes slideDownHide{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(16px)}}
 .eye-hidden-row{opacity:.48;background:#13233f!important}
 .b-eye{background:#173a5e;color:#8fd3ff;border:1px solid #2f6da3;margin-left:4px}
+.cloud-status-ok{color:#8ff0c0}.cloud-status-warn{color:#ffdc85}.cloud-status-bad{color:#ffb3bc}
 </style>
 </head>
 <body>
@@ -174,6 +167,7 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
   <div tabindex="0" onkeydown="if(event.key==='Enter')this.click()" class="tab" data-tab="balance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/></svg>Распределение</div>
 </div>
   <div class="status-bar">
+    <span class="pill" id="cloud-status-pill">☁️ не настроено</span>
     <span class="pill" id="storage-status">localStorage</span>
     <span class="pill" id="file-status">файл не выбран</span>
     <button class="primary" onclick="chooseAutoSaveFile()">Авто-файл</button>
@@ -187,6 +181,19 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
 
 <!-- ================= TAB 1: PLAYERS ================= -->
 <div id="players" class="panel active">
+  <!-- CLOUD CARD -->
+  <div class="card" id="cloud-card">
+    <div class="flex-between">
+      <h3 style="margin:0; font-size:15px;">☁️ Облачная синхронизация (Firebase)</h3>
+      <div class="row">
+        <button class="primary" onclick="openCloudModal()">Настроить облако</button>
+        <button id="btn-leader-link" onclick="copyLeaderLink()" disabled>Ссылка для лидера</button>
+        <button id="btn-cloud-push" onclick="manualCloudPush()" disabled>Отправить в облако</button>
+      </div>
+    </div>
+    <div id="cloud-status" class="muted" style="margin-top:8px;">Облако не подключено. Данные хранятся только на этом устройстве. Нажмите «Настроить облако», чтобы синхронизировать между телефоном и ПК.</div>
+  </div>
+
   <div class="card">
     <div class="flex-between">
       <h3 style="margin:0; font-size:15px;">Игроки (<span id="player-count">0</span><span id="hidden-count-wrap"></span>)</h3>
@@ -442,7 +449,7 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
   </div>
 </div>
 
-<!-- ================= EDIT PLAYER MODAL (for table view) ================= -->
+<!-- ================= EDIT PLAYER MODAL ================= -->
 <div id="edit-modal" class="modal-backdrop">
   <div class="modal">
     <div class="modal-head">
@@ -459,6 +466,39 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
   </div>
 </div>
 
+<!-- ================= CLOUD MODAL ================= -->
+<div id="cloud-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>☁️ Настройка Firebase</h3>
+      <button class="icon-btn" onclick="closeCloudModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="muted" style="margin-bottom:10px;">
+        Вставьте сюда объект конфигурации Firebase (от <code>{</code> до <code>}</code>). Он выдаётся в консоли Firebase после создания проекта и веб-приложения.
+      </div>
+      <textarea id="cloud-config-input" rows="8" style="width:100%;font-family:monospace;font-size:12.5px;" placeholder='{ "apiKey": "...", "authDomain": "...", "databaseURL": "...", "projectId": "...", "appId": "..." }'></textarea>
+      <div class="muted small" style="margin-top:8px;">
+        <strong>Как получить:</strong><br>
+        1. console.firebase.google.com → Добавить проект.<br>
+        2. Сборка → Realtime Database → Создать базу данных → тестовый режим.<br>
+        3. Вкладка Rules → заменить на <code>{"rules":{".read":true,".write":true}}</code> → Опубликовать.<br>
+        4. Шестерёнка (Project settings) → Общие → Ваши приложения → Web (</>) → скопировать объект конфига.
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button onclick="disconnectCloud()">Отключить облако</button>
+      <div style="flex:1"></div>
+      <button onclick="closeCloudModal()">Отмена</button>
+      <button class="primary" onclick="connectCloudFromInput()">Подключить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDK (compat) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
 <script>
 const STATUS = {
   confirmed: { label: 'Точно идёт', cls: 'b-conf' },
@@ -471,40 +511,211 @@ const EYE_OPEN_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12
 const EYE_CLOSED_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0112 19c-6.5 0-10-7-10-7a21.8 21.8 0 015.06-5.94M9.9 4.24A10.94 10.94 0 0112 5c6.5 0 10 7 10 7a21.8 21.8 0 01-2.16 3.19m-6.72-1.07a3 3 0 01-4.24-4.24"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`;
 
 const STORAGE_KEY = 'foundry_state_v5';
+const FB_CONFIG_KEY = 'foundry_fb_config';
+
 let state = {
   players: [],
   slots: ['08:00','13:00','19:00','21:00'],
   legionSlot: { 1:3, 2:2 },
-  _lastExport: 0
+  _lastExport: 0,
+  _lastModified: 0
 };
 let autoSaveHandle = null;
 let savingToFile = false;
 let pendingFileSave = false;
 let ratingSort = 'bm';
-let playersView = 'table'; // 'table' | 'cards'
-let playersSort = { col: 'nick', dir: 1 }; // 1 asc, -1 desc
+let playersView = 'table';
+let playersSort = { col: 'nick', dir: 1 };
 const openCards = new Set();
 let editingId = null;
 
-function setPlayersSort(col){
-  if (playersSort.col === col) playersSort.dir *= -1;
-  else { playersSort.col = col; playersSort.dir = (col === 'nick' || col === 'status') ? 1 : -1; }
-  renderPlayers();
-}
-function sortArrow(col){
-  if (playersSort.col !== col) return '';
-  return playersSort.dir === 1 ? ' ▲' : ' ▼';
-}
-function statusOrder(p){
-  if (p.never) return 5;
-  const m = { confirmed: 0, tentative: 1, vacation: 2, no: 3 };
-  return m[p.status] ?? 4;
-}
-function countAvail(arr){ return (arr||[]).filter(Boolean).length; }
+// Cloud variables
+let fbApp = null;
+let fbDb = null;
+let cloudConfig = null;
+let cloudConnected = false;
+let applyingRemote = false;
+let cloudPushTimer = null;
 
-function uid(){ return Math.random().toString(36).slice(2,9); }
-function isActiveGoing(p){
-  return !p.never && (p.status === 'confirmed' || p.status === 'tentative');
+/* ============ CLOUD HELPERS ============ */
+function encodeConfig(config){
+  const json = JSON.stringify(config);
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  return b64.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function decodeConfig(str){
+  try{
+    let b64 = str.replace(/-/g,'+').replace(/_/g,'/');
+    while (b64.length % 4) b64 += '=';
+    const json = decodeURIComponent(escape(atob(b64)));
+    return JSON.parse(json);
+  }catch(e){ return null; }
+}
+function parseFirebaseConfig(text){
+  const trimmed = String(text||'').trim();
+  if (!trimmed) return null;
+  let candidate = trimmed;
+  const start = candidate.indexOf('{');
+  const end = candidate.lastIndexOf('}');
+  if (start !== -1 && end !== -1 && end > start){
+    candidate = candidate.slice(start, end+1);
+  }
+  candidate = candidate.replace(/;\s*$/,'').trim();
+  try{
+    const obj = JSON.parse(candidate);
+    if (obj && obj.databaseURL) return obj;
+  }catch(e){}
+  return null;
+}
+function updateCloudStatusUI(text, cls){
+  const el = document.getElementById('cloud-status');
+  const pill = document.getElementById('cloud-status-pill');
+  if (el){
+    el.textContent = text;
+    el.className = 'muted ' + (cls || '');
+  }
+  if (pill){
+    pill.innerHTML = text;
+  }
+  const btnLeader = document.getElementById('btn-leader-link');
+  const btnPush = document.getElementById('btn-cloud-push');
+  if (btnLeader) btnLeader.disabled = !cloudConnected;
+  if (btnPush) btnPush.disabled = !cloudConnected;
+}
+function saveCloudConfigLocal(config){
+  try{ localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(config)); }catch(e){}
+}
+function loadCloudConfigLocal(){
+  try{
+    const raw = localStorage.getItem(FB_CONFIG_KEY);
+    if (raw) return JSON.parse(raw);
+  }catch(e){}
+  return null;
+}
+function initFirebaseFromConfig(config){
+  if (!window.firebase){
+    updateCloudStatusUI('⚠️ SDK Firebase не загрузился (нет интернета?)', 'cloud-status-bad');
+    return;
+  }
+  try{
+    if (fbApp){
+      try{ fbApp.delete(); }catch(e){}
+      fbApp = null; fbDb = null;
+    }
+    fbApp = firebase.initializeApp(config);
+    fbDb = firebase.database();
+    cloudConfig = config;
+    cloudConnected = true;
+    saveCloudConfigLocal(config);
+    updateCloudStatusUI(`☁️ Подключено (${config.projectId || 'firebase'}). Ожидание данных...`, 'cloud-status-warn');
+    attachCloudListener();
+  }catch(e){
+    updateCloudStatusUI('⚠️ Ошибка подключения: ' + e.message, 'cloud-status-bad');
+  }
+}
+function attachCloudListener(){
+  if (!fbDb) return;
+  const ref = fbDb.ref('foundry_state');
+  ref.on('value', snap => {
+    if (applyingRemote) return;
+    const val = snap.val();
+    if (!val){
+      if (state.players && state.players.length){
+        pushToCloud(true);
+      } else {
+        updateCloudStatusUI('☁️ Облако пустое — данные появятся после первого сохранения', 'cloud-status-warn');
+      }
+      return;
+    }
+    applyingRemote = true;
+    try{
+      state = normalizeStateObj(val);
+      saveLocalOnly();
+      renderAll();
+      updateCloudStatusUI('☁️ Синхронизировано с облаком', 'cloud-status-ok');
+    } finally {
+      applyingRemote = false;
+    }
+  }, err => {
+    updateCloudStatusUI('⚠️ Ошибка облака: ' + err.message, 'cloud-status-bad');
+  });
+}
+function pushToCloud(force){
+  if (!cloudConnected || !fbDb) return;
+  if (applyingRemote && !force) return;
+  state._lastModified = Date.now();
+  saveLocalOnly();
+  fbDb.ref('foundry_state').set(state).then(()=>{
+    updateCloudStatusUI('☁️ Сохранено в облако ' + new Date().toLocaleTimeString('ru-RU'), 'cloud-status-ok');
+  }).catch(err => {
+    updateCloudStatusUI('⚠️ Не удалось сохранить: ' + err.message, 'cloud-status-bad');
+  });
+}
+function scheduleCloudPush(){
+  if (!cloudConnected) return;
+  clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(() => {
+    if (!cloudConnected) return;
+    pushToCloud(false);
+  }, 800);
+}
+function manualCloudPush(){
+  if (!cloudConnected) return;
+  pushToCloud(true);
+}
+function connectCloudFromInput(){
+  const val = document.getElementById('cloud-config-input').value;
+  const cfg = parseFirebaseConfig(val);
+  if (!cfg){
+    alert('Не удалось разобрать конфиг. Убедитесь, что вставили объект в фигурных скобках с полем databaseURL.');
+    return;
+  }
+  initFirebaseFromConfig(cfg);
+  closeCloudModal();
+}
+function disconnectCloud(){
+  try{
+    if (fbDb) fbDb.ref('foundry_state').off();
+    if (fbApp) fbApp.delete();
+  }catch(e){}
+  fbApp = null; fbDb = null; cloudConfig = null; cloudConnected = false;
+  try{ localStorage.removeItem(FB_CONFIG_KEY); }catch(e){}
+  updateCloudStatusUI('Облако отключено. Данные хранятся локально.', '');
+  closeCloudModal();
+}
+function openCloudModal(){
+  const ta = document.getElementById('cloud-config-input');
+  if (cloudConfig) ta.value = JSON.stringify(cloudConfig, null, 2);
+  else ta.value = '';
+  document.getElementById('cloud-modal').classList.add('open');
+}
+function closeCloudModal(){
+  document.getElementById('cloud-modal').classList.remove('open');
+}
+function copyLeaderLink(){
+  if (!cloudConfig) return;
+  const code = encodeConfig(cloudConfig);
+  const url = `${location.origin}${location.pathname}#fb=${code}`;
+  if (navigator.clipboard){
+    navigator.clipboard.writeText(url).then(()=>alert('Ссылка для лидера скопирована!\n\n' + url)).catch(()=>prompt('Скопируйте ссылку:', url));
+  } else prompt('Скопируйте ссылку:', url);
+}
+function getConfigFromHash(){
+  const h = location.hash || '';
+  const m = h.match(/fb=([^&]+)/);
+  if (!m) return null;
+  return decodeConfig(decodeURIComponent(m[1]));
+}
+function applyHashConfigIfAny(){
+  const cfg = getConfigFromHash();
+  if (cfg && cfg.databaseURL){
+    saveCloudConfigLocal(cfg);
+    if (history.replaceState){
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    return cfg;
+  }
+  return null;
 }
 
 /* ============ EYE / HIDE HELPERS ============ */
@@ -691,21 +902,15 @@ function availMismatch(p){
 }
 
 /* ============ SAVE / LOAD ============ */
-function saveState(){
-  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
-  if (autoSaveHandle) writeToAutoSaveFile();
-}
-function loadState(){
-  try{
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) state = JSON.parse(raw);
-  }catch(e){}
-  if (!state.players) state.players = [];
-  if (!state.slots) state.slots = ['08:00','13:00','19:00','21:00'];
-  if (!state.legionSlot) state.legionSlot = {1:3,2:2};
-  if (!state._lastExport) state._lastExport = 0;
-  delete state.crystalWeights;
-  state.players.forEach(p => {
+function normalizeStateObj(obj){
+  const s = obj || {};
+  if (!s.players) s.players = [];
+  if (!s.slots) s.slots = ['08:00','13:00','19:00','21:00'];
+  if (!s.legionSlot) s.legionSlot = {1:3,2:2};
+  if (!s._lastExport) s._lastExport = 0;
+  if (!s._lastModified) s._lastModified = 0;
+  delete s.crystalWeights;
+  s.players.forEach(p => {
     if (p.troopPower === undefined) p.troopPower = 0;
     if (typeof p.troopPower === 'string') p.troopPower = parseTroop(p.troopPower);
     if (p.bm === undefined) p.bm = 0;
@@ -717,6 +922,23 @@ function loadState(){
     if (p.never === undefined) p.never = false;
     if (p.eyeHidden === undefined) p.eyeHidden = false;
   });
+  return s;
+}
+function saveLocalOnly(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+  if (autoSaveHandle) writeToAutoSaveFile();
+}
+function saveState(){
+  saveLocalOnly();
+  if (cloudConnected && !applyingRemote){
+    scheduleCloudPush();
+  }
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = normalizeStateObj(JSON.parse(raw));
+  }catch(e){}
 }
 
 async function chooseAutoSaveFile(){
@@ -739,7 +961,7 @@ async function writeToAutoSaveFile(){
     await w.write(JSON.stringify(state, null, 2));
     await w.close();
     state._lastExport = Date.now();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    saveLocalOnly();
     updateHeaderStatus();
   }catch(e){ console.error(e); }
   savingToFile = false;
@@ -747,7 +969,7 @@ async function writeToAutoSaveFile(){
 }
 function manualDownload(){
   state._lastExport = Date.now();
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'foundry_backup_' + new Date().toISOString().slice(0,10) + '.json';
@@ -760,8 +982,7 @@ async function loadFromFile(){
   try{
     const [handle] = await window.showOpenFilePicker({ types:[{ description:'JSON', accept:{'application/json':['.json']} }] });
     const file = await handle.getFile();
-    state = JSON.parse(await file.text());
-    delete state.crystalWeights;
+    state = normalizeStateObj(JSON.parse(await file.text()));
     saveState(); renderAll(); updateHeaderStatus();
   }catch(e){ if (e.name !== 'AbortError') alert(e.message); }
 }
@@ -770,8 +991,7 @@ function importJSON(e){
   const reader = new FileReader();
   reader.onload = ev => {
     try{
-      state = JSON.parse(ev.target.result);
-      delete state.crystalWeights;
+      state = normalizeStateObj(JSON.parse(ev.target.result));
       saveState(); renderAll(); updateHeaderStatus();
     }catch(err){ alert('Ошибка чтения файла'); }
   };
@@ -910,9 +1130,7 @@ function getFilteredPlayers(){
   const showHiddenEye = document.getElementById('show-hidden-eye')?.checked || false;
 
   let list = state.players.filter(p => {
-    // Глаз: если скрыт и не включён показ скрытых — исключаем из списка
     if (p.eyeHidden && !showHiddenEye) return false;
-
     if (q && !p.nick.toLowerCase().includes(q)) return false;
     if (fStatus === 'never') { if (!p.never) return false; }
     else if (fStatus) { if (p.status !== fStatus) return false; }
@@ -980,11 +1198,8 @@ function renderPlayers(){
     return;
   }
 
-  if (playersView === 'table') {
-    renderPlayersTable(filtered, list);
-  } else {
-    renderPlayersCards(filtered, list);
-  }
+  if (playersView === 'table') renderPlayersTable(filtered, list);
+  else renderPlayersCards(filtered, list);
 }
 
 function renderPlayersTable(filtered, list){
@@ -1137,38 +1352,6 @@ function fillFurnaceOpts(cur){
   for (let i=1;i<=5;i++)  html += `<option value="FC${i}" ${cur==='FC'+i?'selected':''}>FC${i}</option>`;
   return html;
 }
-function eventAssignButtons(p){
-  const t1 = state.slots[state.legionSlot[1]] || '?';
-  const t2 = state.slots[state.legionSlot[2]] || '?';
-  const on1 = p.legion === 1;
-  const on2 = p.legion === 2;
-  const roleLabel = p.role === 'main' ? 'ОСН' : (p.role === 'reserve' ? 'ЗАП' : '');
-  return `
-    <button class="status-btn ${on1?'active':''}" onclick="assignToLegion('${p.id}',1)" title="Легион 1">
-      Лег 1 · ${t1}${on1 && roleLabel ? ' · '+roleLabel : ''}
-    </button>
-    <button class="status-btn ${on2?'active':''}" onclick="assignToLegion('${p.id}',2)" title="Легион 2">
-      Лег 2 · ${t2}${on2 && roleLabel ? ' · '+roleLabel : ''}
-    </button>
-    <button class="status-btn ${!p.legion?'active':''}" onclick="assignToLegion('${p.id}',null)">Не в ивенте</button>
-  `;
-}
-function assignToLegion(id, leg){
-  const p = state.players.find(x=>x.id===id);
-  if (!p) return;
-  if (leg === null){
-    p.legion = null; p.role = null;
-  } else {
-    p.legion = leg;
-    if (!p.role) p.role = 'main';
-    const slotIdx = state.legionSlot[leg];
-    if (typeof slotIdx === 'number') {
-      if (!p.availEvent) p.availEvent = [false,false,false,false];
-      p.availEvent[slotIdx] = true;
-    }
-  }
-  saveState(); renderAll();
-}
 function toggleCard(id, ev){
   if (ev && ev.target && ev.target.closest && ev.target.closest('input,select,button,label')) return;
   const el = document.getElementById('card-'+id);
@@ -1229,7 +1412,7 @@ function removePlayer(id){
   saveState(); renderAll();
 }
 
-/* ============ EDIT MODAL (table view) ============ */
+/* ============ EDIT MODAL ============ */
 function openEditModal(id){
   const p = state.players.find(x=>x.id===id);
   if (!p) return;
@@ -1260,7 +1443,6 @@ function openEditModal(id){
       <div class="chips" id="e-avail-event-wrap">
         ${state.slots.map((s,i)=>`<label class="chip"><input type="checkbox" id="e-avail-event-${i}" ${(p.availEvent||[])[i]?'checked':''}> 🕒 ${s}</label>`).join('')}
       </div>
-      <div class="muted small" style="margin-top:4px;">Распределение легионов опирается на Литейную. Время легионов — во вкладке «Время / Опрос».</div>
     </div>
     <div class="row" style="margin-top:14px;">
       <select id="e-status">
@@ -1312,12 +1494,10 @@ function removePlayerFromEdit(){
 
 /* ============ RATING ============ */
 function setRatingSort(col){ ratingSort = col; renderRating(); }
-
 function renderRating(){
   const allPlayers = [...state.players];
   const activePlayers = allPlayers.filter(p => p.status !== 'no' && !p.never);
   const excludedPlayers = allPlayers.filter(p => p.status === 'no' || p.never);
-
   const totalBmAll = allPlayers.reduce((s,p)=>s+(Number(p.bm)||0),0);
   const totalBmActive = activePlayers.reduce((s,p)=>s+(Number(p.bm)||0),0);
   const excludedBm = totalBmAll - totalBmActive;
@@ -1473,15 +1653,12 @@ function findSlotIndexByHour(hourStr){
   const h = String(hourStr).replace(/^0/, '');
   return state.slots.findIndex(s => String(s).replace(/^0/, '').startsWith(h));
 }
-
 function autoDistribute(){
   const s1 = state.legionSlot[1], s2 = state.legionSlot[2];
   state.players.forEach(p => { p.legion = null; p.role = null; });
-
   const active = state.players.filter(p => isActiveGoing(p));
   const only1 = [], only2 = [], both = [], none = [];
   const pinned = [];
-
   active.forEach(p => {
     const n = (p.nick||'').toLowerCase();
     const anchor = ANCHORS.find(a => n === a.nick || n.includes(a.nick));
@@ -1497,7 +1674,6 @@ function autoDistribute(){
     else if (a2) only2.push(p);
     else none.push(p);
   });
-
   const sortPriority = arr => arr.sort((a,b) => {
     if (a.status !== b.status) return a.status === 'confirmed' ? -1 : 1;
     const d = priorityTroop(b) - priorityTroop(a);
@@ -1505,36 +1681,22 @@ function autoDistribute(){
     return (Number(b.bm)||0) - (Number(a.bm)||0);
   });
   sortPriority(only1); sortPriority(only2); sortPriority(both);
-
   const L = { 1: [], 2: [] };
   const maxCap = 40;
-
-  pinned.forEach(({ p, leg }) => {
-    if (L[leg].length < maxCap) L[leg].push(p);
-  });
-
+  pinned.forEach(({ p, leg }) => { if (L[leg].length < maxCap) L[leg].push(p); });
   only1.forEach(p => { if (L[1].length < maxCap) L[1].push(p); });
   only2.forEach(p => { if (L[2].length < maxCap) L[2].push(p); });
-
   const slot19 = findSlotIndexByHour('19');
   const slot21 = findSlotIndexByHour('21');
   const leg19 = legForSlotIndex(slot19);
   const leg21 = legForSlotIndex(slot21);
-
   both.forEach(p => {
     if (L[1].length >= maxCap && L[2].length >= maxCap) return;
-    if (leg19 && L[leg19].length < maxCap) {
-      L[leg19].push(p);
-      return;
-    }
-    if (leg21 && L[leg21].length < maxCap) {
-      L[leg21].push(p);
-      return;
-    }
+    if (leg19 && L[leg19].length < maxCap) { L[leg19].push(p); return; }
+    if (leg21 && L[leg21].length < maxCap) { L[leg21].push(p); return; }
     if (L[1].length < maxCap) L[1].push(p);
     else if (L[2].length < maxCap) L[2].push(p);
   });
-
   [1,2].forEach(leg => {
     const arr = L[leg];
     arr.sort((a,b) => {
@@ -1546,14 +1708,9 @@ function autoDistribute(){
       if (Math.abs(d) > 0.01) return d;
       return (Number(b.bm)||0) - (Number(a.bm)||0);
     });
-    arr.forEach((p, idx) => {
-      p.legion = leg;
-      p.role = idx < 30 ? 'main' : 'reserve';
-    });
+    arr.forEach((p, idx) => { p.legion = leg; p.role = idx < 30 ? 'main' : 'reserve'; });
   });
-
   optimizeBalance(false);
-
   pinned.forEach(({ p, leg }) => {
     p.legion = leg;
     if (p.role !== 'main') {
@@ -1565,7 +1722,6 @@ function autoDistribute(){
       } else p.role = 'main';
     }
   });
-
   const list1 = state.players.filter(p => p.legion === 1);
   const list2 = state.players.filter(p => p.legion === 2);
   const m1 = calcMetrics(list1), m2 = calcMetrics(list2);
@@ -1583,13 +1739,11 @@ function autoDistribute(){
   `;
   saveState(); renderAll();
 }
-
 function optimizeBalance(rerender = true){
   const l1 = state.players.filter(p => p.legion === 1);
   const l2 = state.players.filter(p => p.legion === 2);
   if (!l1.length || !l2.length) return;
   const s1 = state.legionSlot[1], s2 = state.legionSlot[2];
-
   const score = () => {
     const m1 = calcMetrics(l1), m2 = calcMetrics(l2);
     return Math.abs(m1.troopTop20 - m2.troopTop20) * 1.5 +
@@ -1598,7 +1752,6 @@ function optimizeBalance(rerender = true){
            Math.abs(m1.bmTop20 - m2.bmTop20) / 1e6 * 0.4 +
            Math.abs(m1.furnaceSum - m2.furnaceSum) * 2;
   };
-
   let current = score(), improved = true, iter = 0;
   while (improved && iter < 300){
     improved = false; iter++;
@@ -1626,12 +1779,10 @@ function renderBalance(){
   const m1 = calcMetrics(l1), m2 = calcMetrics(l2);
   document.getElementById('l1-time-label').textContent = state.slots[state.legionSlot[1]];
   document.getElementById('l2-time-label').textContent = state.slots[state.legionSlot[2]];
-
   const fmtSignedBM = n => {
     const sign = n > 0 ? '+' : (n < 0 ? '-' : '');
     return `${sign}${fmtBMM(Math.abs(n))}`;
   };
-
   const kpiHTML = (m, other) => {
     const dTroopTop = other ? m.troopTop20 - other.troopTop20 : 0;
     const dBm = other ? m.bmAll - other.bmAll : 0;
@@ -1651,7 +1802,6 @@ function renderBalance(){
   };
   document.getElementById('l1-kpi').innerHTML = kpiHTML(m1, m2);
   document.getElementById('l2-kpi').innerHTML = kpiHTML(m2, m1);
-
   const renderLegionList = arr => arr
     .sort((a,b)=>(a.role==='main'?0:1)-(b.role==='main'?0:1) || (Number(b.troopPower)||0) - (Number(a.troopPower)||0))
     .map(p => `
@@ -1665,16 +1815,13 @@ function renderBalance(){
         <button class="sm" onclick="movePlayer('${p.id}')" title="Перенести">→</button>
       </div>
     `).join('');
-
   document.getElementById('l1-list').innerHTML = renderLegionList(l1);
   document.getElementById('l2-list').innerHTML = renderLegionList(l2);
-
   const un = state.players.filter(p => !p.legion && isActiveGoing(p));
   document.getElementById('unassigned-list').innerHTML = un.length
     ? un.map(p => `<span class="badge b-tent" style="margin:2px">${p.nick}${p.eyeHidden?' 👁':''}</span>`).join(' ')
     : '<span class="muted">Все распределены.</span>';
 }
-
 function movePlayer(id){
   const p = state.players.find(x=>x.id===id); if (!p) return;
   p.legion = p.legion===1?2:(p.legion===2?1:1);
@@ -1775,7 +1922,6 @@ function renderStats(){
   const zeroBm = all.filter(p => !(Number(p.bm)||0)).length;
   const totalBm = all.reduce((s,p)=>s+(Number(p.bm)||0),0);
   const totalTroop = all.reduce((s,p)=>s+(Number(p.troopPower)||0),0);
-
   document.getElementById('stats-overview').innerHTML = `
     <div class="stat"><div class="stat-val">${all.length}</div><div class="stat-label">Всего</div></div>
     <div class="stat"><div class="stat-val good">${byStatus.confirmed}</div><div class="stat-label">Точно идёт</div></div>
@@ -1787,7 +1933,6 @@ function renderStats(){
     <div class="stat"><div class="stat-val">${zeroBm}</div><div class="stat-label">Без БМ</div></div>
     <div class="stat"><div class="stat-val">${zeroTroop}</div><div class="stat-label">Без войска</div></div>
   `;
-
   const maxSt = Math.max(1, ...Object.values(byStatus));
   const stRows = [
     ['Точно идёт', byStatus.confirmed, 'status-conf'],
@@ -1803,7 +1948,6 @@ function renderStats(){
     </div>
   `).join('');
   document.getElementById('stats-status-chart').innerHTML = stRows;
-
   let same = 0, mismatch = 0, onlyPoll = 0, onlyEvent = 0, noneBoth = 0;
   active.forEach(p => {
     const pc = countAvail(p.avail), ec = countAvail(p.availEvent);
@@ -1823,7 +1967,6 @@ function renderStats(){
     </div>
     <div class="muted small" style="margin-top:8px;">Считаются только активные (точно / под вопросом)</div>
   `;
-
   const pollCounts = [0,1,2,3].map(i => active.filter(p => (p.avail||[])[i]).length);
   const eventCounts = [0,1,2,3].map(i => active.filter(p => (p.availEvent||[])[i]).length);
   const maxT = Math.max(1, ...pollCounts, ...eventCounts);
@@ -1840,7 +1983,6 @@ function renderStats(){
       </div>
     `).join('')}
   `;
-
   const s1 = state.legionSlot[1], s2 = state.legionSlot[2];
   let only1 = 0, only2 = 0, both = 0, none = 0;
   active.forEach(p => {
@@ -1859,7 +2001,6 @@ function renderStats(){
     <div class="kpi"><span>Нет времени под легионы</span><strong style="color:${none?'var(--bad)':'var(--good)'}">${none}</strong></div>
     <div class="muted small" style="margin-top:6px;">Нужно по 40 на легион (30+10). ${cap1 >= 40 && cap2 >= 40 ? '✅ Людей хватает по времени.' : '⚠️ Может не хватить на полный состав.'}</div>
   `;
-
   const mf = document.getElementById('stats-mismatch-filter')?.value || 'all';
   const rows = active.filter(p => {
     const pc = countAvail(p.avail), ec = countAvail(p.availEvent);
@@ -1870,7 +2011,6 @@ function renderStats(){
     if (mf === 'none-both') return pc === 0 && ec === 0;
     return (pc === 0 && ec === 0) || (pc > 0 && ec === 0) || (pc === 0 && ec > 0) || mm;
   }).sort((a,b) => a.nick.localeCompare(b.nick, 'ru'));
-
   const body = document.getElementById('stats-mismatch-body');
   if (!rows.length) {
     body.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:20px;">Расхождений нет 👍</td></tr>';
@@ -1892,7 +2032,6 @@ function renderStats(){
       </tr>`;
     }).join('');
   }
-
   const buckets = [
     { lab: '0', min: 0, max: 0.01 },
     { lab: '0–1', min: 0.01, max: 1 },
@@ -1944,6 +2083,9 @@ document.getElementById('add-modal').addEventListener('click', e => {
 document.getElementById('edit-modal').addEventListener('click', e => {
   if (e.target.id === 'edit-modal') closeEditModal();
 });
+document.getElementById('cloud-modal').addEventListener('click', e => {
+  if (e.target.id === 'cloud-modal') closeCloudModal();
+});
 document.getElementById('add-modal').addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'date'){
     e.preventDefault(); addPlayer();
@@ -1954,6 +2096,16 @@ document.getElementById('add-modal').addEventListener('keydown', e => {
 fillFurnaceSelect();
 loadState();
 renderAll();
+
+// Cloud init
+const hashCfg = applyHashConfigIfAny();
+const savedCfg = loadCloudConfigLocal();
+const initialCfg = hashCfg || savedCfg;
+if (initialCfg){
+  initFirebaseFromConfig(initialCfg);
+} else {
+  updateCloudStatusUI('Облако не подключено. Данные хранятся только на этом устройстве.', '');
+}
 </script>
 </body>
 </html>
