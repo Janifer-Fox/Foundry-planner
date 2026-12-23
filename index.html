@@ -1,0 +1,1959 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Литейная — Планировщик</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#edf1f6;--bg2:#f6f8fb;--card:#fff;--card2:#f1f4f8;--card3:#e3e9f1;--text:#152238;--muted:#5d6b82;
+--accent:#c2500f;--accent2:#35578f;--good:#14784a;--warn:#9a6200;--bad:#bd2f3c;--border:#dde4ed;--border2:#c3cedd;--navy:#10213d}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:28px 32px 48px 280px;background:var(--bg);color:var(--text);font:14.5px/1.45 Onest,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:var(--text)}
+h3{font-size:17px!important;font-weight:700;letter-spacing:-.01em}
+.app-header{position:fixed;inset:0 auto 0 0;width:248px;display:flex;flex-direction:column;gap:28px;padding:26px 16px;overflow:auto;z-index:20;color:#fff;
+background:linear-gradient(180deg,var(--navy) 55%,#2b2438 82%,#6b3019)}
+.app-title{font:600 21px/1.2 Unbounded,Onest,sans-serif;padding:0 10px}
+.app-title small{display:block;font:400 13px Onest,sans-serif;color:#a9b9d4;margin-top:6px}
+.tabs{display:flex;flex-direction:column;gap:3px}
+.tab{padding:11px 12px;border-radius:8px;cursor:pointer;font-weight:500;color:#b9c7de}
+.tab:hover{background:#ffffff12;color:#fff}
+.tab.active{background:#fff;color:var(--navy);font-weight:700;box-shadow:inset 4px 0 #ee7624}
+.status-bar{margin-top:auto;display:flex;flex-direction:column;gap:7px}
+.status-bar button{background:#ffffff14;border-color:#ffffff24;color:#fff}
+.status-bar button:hover{background:#ffffff28}
+.status-bar .pill{font-size:12px;color:#d5deec;padding:0 4px}
+button{background:var(--card);border:1px solid var(--border2);border-radius:8px;padding:8px 14px;font-weight:500;cursor:pointer}
+button:hover{background:var(--card2);border-color:#9eadc4}
+button:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ee762466;outline-offset:1px}
+button.primary,button.big,.status-bar button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover,button.big:hover{background:#a8430a}
+button.good{background:var(--good);border-color:var(--good);color:#fff}
+button.good:hover{background:#0f603b}
+button.danger{color:var(--bad);border-color:#eab5ba}
+button.big{width:100%;padding:14px;font-size:15.5px;margin-bottom:10px}
+button.sm{padding:4px 9px;font-size:12.5px}button.icon{padding:5px 8px;line-height:1}
+input,select,textarea{background:#fff;border:1px solid var(--border2);border-radius:8px;padding:8px 11px;max-width:100%}
+.panel{display:none}.panel.active{display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:16px}
+.card .card{border-radius:10px;background:var(--bg2)!important;padding:16px}
+.flex-between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.row,.players-toolbar,.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.players-toolbar{padding-top:14px;border-top:1px solid var(--border);margin-top:14px!important}
+.muted{color:var(--muted);font-size:13px}.small{font-size:12.5px}
+.view-toggle{display:inline-flex;background:var(--card3);padding:3px;border-radius:10px}
+.view-toggle button{border:0;background:none;padding:5px 12px}
+.view-toggle button.active{background:#fff;font-weight:700;box-shadow:0 1px 3px #10213d26}
+.table-wrap{overflow:auto;background:#fff;border:1px solid var(--border);border-radius:12px;max-height:calc(100vh - 220px)}
+.players-table,.rating-table{width:100%;border-collapse:collapse}
+.players-table th,.rating-table th{position:sticky;top:0;z-index:2;background:var(--card2);padding:11px 12px;text-align:left;font-size:12.5px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--border2);white-space:nowrap}
+.rating-table th[onclick]{cursor:pointer}
+.players-table td,.rating-table td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+tbody tr:hover{background:#fff6ef}tbody tr.selected{background:#fdeadc}.dim{opacity:.55}
+.nick-cell{font-weight:600;white-space:nowrap}.num{font-variant-numeric:tabular-nums;white-space:nowrap}.num-strong,.rank-num{font-weight:700}
+.rank-1{color:#a87400}.rank-2{color:#66758c}.rank-3{color:#a45a26}
+.badge,.vac-badge,.furnace-tag{display:inline-block;padding:3px 9px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap}
+.b-conf,.b-main,.status-select.b-conf{background-color:#dcf2e6;color:#0f6a40}
+.b-tent,.b-res,.b-notime,.status-select.b-tent{background-color:#fff0cc;color:#855400}
+.b-notime{border:1px dashed #d3a23c}
+.b-no,.status-select.b-no{background-color:#fde3e5;color:#a92431}
+.b-vac,.vac-badge,.status-select.b-vac{background-color:#e0ecfd;color:#1f56a8}
+.b-never{background:#e6eaf0;color:#4d5a70}.dm-star{color:#d98200;margin-left:3px}
+.status-select{border-color:transparent;font-size:13px;font-weight:600;padding:5px 8px;cursor:pointer}
+.slots-cell,.crystal-mini{display:flex;gap:4px;flex-wrap:wrap}
+.slot-dot,.c-pill{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;border-radius:6px;background:var(--card2);color:var(--muted);font-size:12px;font-weight:600;border:1px solid var(--border)}
+.slot-dot.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.slot-dot.clickable{cursor:pointer;user-select:none}.slot-dot.clickable:hover{border-color:var(--accent)}
+.c-pill.lv1,.c-pill.lv2,.c-pill.lv3,.furnace-tag{background:#ffead9;color:#9c400b}
+.c-pill.lv4,.c-pill.lv5,.furnace-tag.fc{background:#dcebff;color:#1d519e}.c-pill.lv0{opacity:.45}
+.actions-cell{white-space:nowrap}
+.player-card{background:#fff;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;overflow:hidden}
+.player-card.open{border-color:var(--accent)}
+.player-summary{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;cursor:pointer}
+.ps-left,.ps-right,.ps-hexes{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ps-nick{font-weight:700}
+.ps-meta{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;color:var(--muted)}.ps-meta strong{color:var(--text)}
+.chevron{color:var(--muted)}.open .chevron{transform:rotate(180deg)}
+.player-details{display:none;padding:16px;border-top:1px solid var(--border);background:var(--bg2)}.open .player-details{display:block}
+.detail-grid,.field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:10px}
+.detail-field,.field{display:flex;flex-direction:column;gap:5px}.detail-field label,.field label{font-size:12.5px;font-weight:500;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border:1px solid var(--border2);border-radius:99px;background:#fff;cursor:pointer;user-select:none;font-size:13px}
+.chip input{position:absolute;opacity:0;width:1px}
+.chip:has(input:checked){background:var(--navy);border-color:var(--navy);color:#fff}.chip:focus-within{outline:3px solid #ee762466}
+.hex-wrap{display:inline-flex;flex-direction:column;align-items:center}
+.hex,.hex-inner{display:flex;align-items:center;justify-content:center;clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)}
+.hex{width:28px;height:30px;padding:2px;background:#c3cedd}.hex-inner{width:100%;height:100%;background:#e65c19;color:#fff;font-size:11px;font-weight:700}
+.hex-c0 .hex-inner{background:#eef2f7;color:#73819a}.hex-c4 .hex-inner,.hex-c5 .hex-inner,.hex-fc .hex-inner{background:#2463b8}.hex-t .hex-inner{background:#7a3212}
+.hex-cap{font-size:10px;color:var(--muted)}
+.modal-backdrop{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:16px;background:#0b172ab3}
+.modal-backdrop.open{display:flex}
+.modal{width:100%;max-width:640px;max-height:90vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 70px #0006}
+.modal-head,.modal-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid var(--border)}
+.modal-foot{justify-content:flex-end;border:0;border-top:1px solid var(--border)}.modal-head h3{margin:0}.modal-body{padding:20px}
+.icon-btn{border:0;background:none;color:var(--muted)}
+.stat-grid,.cmp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px}
+.stat,.cmp-item{padding:6px 14px;border-left:3px solid var(--border2)}
+.stat-val,.cmp-item .cmp-val{font:600 22px Unbounded,Onest,sans-serif;color:var(--navy)}.stat-val.good{color:var(--good)}
+.stat-label,.cmp-item .cmp-label{font-size:12.5px;color:var(--muted);margin-top:4px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.grid2>.card{min-width:0}
+.kpi{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}
+.delta-good{color:var(--good);font-weight:600}.delta-warn{color:var(--warn);font-weight:600}.delta-bad{color:var(--bad);font-weight:600}
+.swap-item{border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px;background:var(--bg2)}
+.report-box,.warning-box{padding:13px 16px;border-radius:10px;margin-bottom:12px;background:#e8f0fc;border:1px solid #bdd1f1}
+.warning-box{background:#fff4d8;border-color:#ecd08a;color:#7a4d00}
+.legion-list-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--border)}
+.status-btn.active{background:var(--navy);color:#fff}
+.empty-state{text-align:center;padding:52px 20px;color:var(--muted)}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:9px}.bar-label{width:76px;flex-shrink:0;text-align:right;font-size:13px;color:var(--muted)}
+.bar-track{flex:1;height:18px;background:var(--card2);border-radius:5px;overflow:hidden}.bar-pair{display:flex;flex-direction:column;gap:3px;flex:1}.bar-pair .bar-track{flex:none;height:12px}
+.bar-fill{height:100%;border-radius:5px}.bar-val{width:36px;font-weight:600}
+.poll,.leg-poll::before{background:#3b73c4}.event,.leg-event::before{background:#e8701f}
+.status-conf{background:#33a06a}.status-tent{background:#e6a41f}.status-no{background:#d65560}.status-vac{background:#4c89d9}.status-never{background:#9aa7bb}.troop{background:var(--accent2)}
+.chart-legend{display:flex;gap:16px;margin-bottom:12px;color:var(--muted)}.chart-legend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+@media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+@media(max-width:820px){body{padding:0 12px 32px}
+.app-header{position:static;width:auto;margin:0 -12px 16px;padding:18px 12px;gap:14px;background:var(--navy)}
+.tabs{flex-direction:row;overflow-x:auto}.tab{white-space:nowrap}.status-bar{flex-direction:row;flex-wrap:wrap}}
+
+/* Ледяная ночь */
+:root{color-scheme:dark;--bg:#0b1730;--bg2:#10203f;--card:#14264a;--card2:#1b3160;--card3:#24406f;--text:#eef6ff;--muted:#a9bddd;
+--accent:#6fd3ff;--accent2:#8fa8ff;--good:#62e0a4;--warn:#ffd36b;--bad:#ff8c98;--border:#2c4677;--border2:#41619b;--navy:#eef6ff;--ink:#04202e}
+.app-header{background:#08122a;border-right:1px solid var(--border)}
+.tab{display:flex;align-items:center;gap:11px}.tab svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tab.active,.view-toggle button.active,.chip:has(input:checked),.slot-dot.on,.status-btn.active{background:var(--accent);border-color:var(--accent);color:var(--ink);box-shadow:none}
+input,select,textarea,.chip,.table-wrap,.player-card,.modal{background:#0f1f40}
+.modal{background:var(--card);border:1px solid var(--border2)}
+.chip:has(input:checked){background:var(--accent)}
+button.primary,button.big,.status-bar button.primary,button.good{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+button.primary:hover,button.big:hover,.status-bar button.primary:hover{background:#a4e3ff}
+button.good{background:var(--good);border-color:var(--good)}button.good:hover{background:#90ebbf}
+button.danger{border-color:#8f4a63}
+button:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible{outline-color:#6fd3ff}
+tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
+.b-conf,.b-main,.status-select.b-conf{background-color:#174b45;color:#8ff0c0}
+.b-tent,.b-res,.b-notime,.status-select.b-tent,.warning-box{background-color:#4a3d22;color:#ffdc85}
+.b-no,.status-select.b-no{background-color:#55283f;color:#ffb3bc}
+.b-vac,.vac-badge,.status-select.b-vac{background-color:#22477f;color:#b9dcff}
+.b-never{background:#2b3a58;color:#c5d2e8}
+.c-pill.lv1,.c-pill.lv2,.c-pill.lv3,.furnace-tag{background:#4a342c;color:#ffc59a}
+.c-pill.lv4,.c-pill.lv5,.furnace-tag.fc{background:#22477f;color:#b9dcff}
+.report-box{background:#173560;border-color:var(--border2)}.warning-box{border-color:#86713a}
+.hex{background:var(--border2)}.hex-c0 .hex-inner{background:#10203f;color:#93a8cc}
+.rank-1{color:#ffd36b}.rank-2{color:#cfdcf0}.rank-3{color:#eca877}
+
+/* ГЛАЗ / СКРЫТИЕ */
+.eye-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:25px;height:25px;padding:0;border-radius:6px;border:1px solid transparent;
+  background:transparent;color:var(--muted);cursor:pointer;vertical-align:middle;margin-right:4px;
+  transition:all .15s ease;
+}
+.eye-btn:hover{background:var(--card2);color:var(--accent);border-color:var(--border2)}
+.eye-btn.is-hidden{color:#ff8c98;background:#55283f;border-color:#8f4a63}
+.eye-btn svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.master-eye-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:13px}
+.master-eye-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.row-slide-down{animation:slideDownHide .28s ease forwards;pointer-events:none}
+@keyframes slideDownHide{
+  0%{opacity:1;transform:translateY(0)}
+  100%{opacity:0;transform:translateY(16px)}
+}
+.eye-hidden-row{opacity:.48;background:#13233f!important}
+.b-eye{background:#173a5e;color:#8fd3ff;border:1px solid #2f6da3;margin-left:4px}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-title">Литейная<small>Планировщик легионов</small></div>
+  <div tabindex="0" onkeydown="if(event.key==='Enter')this.click()" class="tabs">
+  <div tabindex="0" onkeydown="if(event.key==='Enter')this.click()" class="tab active" data-tab="players"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 2.5-6 6-6s6 2 6 6M16 5a3.5 3.5 0 010 6M18 14c2 1 3 3 3 6"/></svg>Игроки</div>
+  <div tabindex="0" onkeydown="if(event.key==='Enter')this.click()" class="tab" data-tab="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M3 20h18"/></svg>Сводка</div>
+  <div tabindex="0" onkeydown="if(event.key==='Enter')this.click()" class="tab" data-tab="rating"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 01-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v6M8 20h8"/></svg>Рейтинг</div>
+  <div tabindex="0" onkeydown="if(event.key==='Enter')this.click()" class="tab" data-tab="slots"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Время / Опрос</div>
+  <div tabindex="0" onkeydown="if(event.key==='Enter')this.click()" class="tab" data-tab="balance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/></svg>Распределение</div>
+</div>
+  <div class="status-bar">
+    <span class="pill" id="storage-status">localStorage</span>
+    <span class="pill" id="file-status">файл не выбран</span>
+    <button class="primary" onclick="chooseAutoSaveFile()">Авто-файл</button>
+    <button onclick="manualDownload()">Скачать JSON</button>
+    <button onclick="loadFromFile()">Загрузить</button>
+    <input type="file" id="file-import" accept=".json" style="display:none" onchange="importJSON(event)">
+  </div>
+</header>
+
+<div id="backup-warning" class="warning-box" style="display:none;"></div>
+
+<!-- ================= TAB 1: PLAYERS ================= -->
+<div id="players" class="panel active">
+  <div class="card">
+    <div class="flex-between">
+      <h3 style="margin:0; font-size:15px;">Игроки (<span id="player-count">0</span><span id="hidden-count-wrap"></span>)</h3>
+      <div class="row">
+        <div class="view-toggle">
+          <button id="btn-view-table" class="active" onclick="setPlayersView('table')">Таблица</button>
+          <button id="btn-view-cards" onclick="setPlayersView('cards')">Карточки</button>
+        </div>
+        <button id="master-eye-btn" class="master-eye-btn" onclick="toggleMasterEye()" title="Скрыть всех / Открыть всех"></button>
+        <button class="primary" onclick="openAddModal()">+ Добавить</button>
+      </div>
+    </div>
+
+    <div class="players-toolbar" style="margin-top:10px;">
+      <input id="search-nick" placeholder="Поиск по нику..." oninput="renderPlayers()" style="flex:1; min-width:140px;">
+      <select id="filter-status" onchange="renderPlayers()">
+        <option value="">Все статусы</option>
+        <option value="confirmed">Точно идёт</option>
+        <option value="tentative">Под вопросом</option>
+        <option value="no">Точно не идёт</option>
+        <option value="vacation">Отпуск</option>
+        <option value="never">Не идёт вообще</option>
+      </select>
+      <select id="filter-time" onchange="renderPlayers()" title="Фильтр по времени">
+        <option value="all" selected>Все игроки</option>
+        <option value="has-time">Есть время (опрос или литейная)</option>
+        <option value="has-event">Есть время в Литейной</option>
+        <option value="notime">Нет времени совсем</option>
+        <option value="notime-poll">Нет в опросе</option>
+        <option value="notime-event">Нет в Литейной</option>
+        <option value="mismatch">≠ Опрос ≠ Литейная</option>
+        <option value="multi">2+ в опросе</option>
+        <option value="0">Опрос: время 1</option>
+        <option value="1">Опрос: время 2</option>
+        <option value="2">Опрос: время 3</option>
+        <option value="3">Опрос: время 4</option>
+      </select>
+      <label class="chip" title="Нет силы войска">
+        <input type="checkbox" id="filter-no-troop" onchange="renderPlayers()"> Нет войска
+      </label>
+      <label class="chip" title="Не отмечены П/К/Л">
+        <input type="checkbox" id="filter-no-crystals" onchange="renderPlayers()"> Нет П/К/Л
+      </label>
+      <label class="chip" title="Показать скрытых глазом игроков (они всё равно учитываются)">
+        <input type="checkbox" id="show-hidden-eye" onchange="renderPlayers()"> 👁 Показать скрытых
+      </label>
+    </div>
+  </div>
+
+  <div id="players-list"></div>
+</div>
+
+<!-- ================= TAB: STATS ================= -->
+<div id="stats" class="panel">
+  <div class="card">
+    <h3 style="margin-top:0; font-size:15px;">Общая статистика</h3>
+    <div class="stat-grid" id="stats-overview"></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin-top:0; font-size:15px;">Статусы</h3>
+      <div id="stats-status-chart"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0; font-size:15px;">Опрос vs Литейная</h3>
+      <div id="stats-compare-summary"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0; font-size:15px;">Времена: опрос и Литейная</h3>
+    <div id="stats-time-chart"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0; font-size:15px;">Готовность к легионам</h3>
+    <div id="stats-legion-ready"></div>
+  </div>
+  <div class="card">
+    <div class="flex-between" style="margin-bottom:8px;">
+      <h3 style="margin:0; font-size:15px;">Несовпадения опрос ↔ Литейная</h3>
+      <select id="stats-mismatch-filter" onchange="renderStats()">
+        <option value="all">Все расхождения</option>
+        <option value="only-poll">Только в опросе</option>
+        <option value="only-event">Только в Литейной</option>
+        <option value="diff">Разные слоты</option>
+        <option value="none-both">Нет нигде (активные)</option>
+      </select>
+    </div>
+    <div class="table-wrap" style="max-height:360px;">
+      <table class="players-table">
+        <thead>
+          <tr>
+            <th>Ник</th>
+            <th>Статус</th>
+            <th>Опрос</th>
+            <th>Литейная</th>
+            <th>Разница</th>
+          </tr>
+        </thead>
+        <tbody id="stats-mismatch-body"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0; font-size:15px;">Сила войска (распределение)</h3>
+    <div id="stats-troop-chart"></div>
+  </div>
+</div>
+
+<!-- ================= TAB 2: RATING ================= -->
+<div id="rating" class="panel">
+  <div class="card">
+    <div class="stat-grid" id="rating-stats"></div>
+    <div id="rating-warnings" style="margin-top:10px;"></div>
+  </div>
+  <div class="card">
+    <div class="flex-between" style="margin-bottom:8px;">
+      <h3 style="margin:0; font-size:15px;">Рейтинг игроков</h3>
+      <div class="row">
+        <label class="chip">
+          <input type="checkbox" id="hide-no-in-rating" onchange="renderRating()"> Скрыть «Не идёт»
+        </label>
+        <div class="muted small">Клик по «БМ» / «Войско» — сортировка</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="rating-table">
+        <thead>
+          <tr>
+            <th style="width:40px;">#</th>
+            <th>Игрок</th>
+            <th onclick="setRatingSort('bm')" id="th-bm">БМ <span id="arrow-bm"></span></th>
+            <th onclick="setRatingSort('troop')" id="th-troop">Войско <span id="arrow-troop"></span></th>
+            <th>Топка / Кристаллы</th>
+            <th>Статус</th>
+          </tr>
+        </thead>
+        <tbody id="rating-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TAB 3: SLOTS ================= -->
+<div id="slots" class="panel">
+  <div class="card">
+    <h3 style="margin-top:0; font-size:15px;">Времена (общие для опроса и ивента)</h3>
+    <div class="muted" style="margin-bottom:10px;">Одни и те же 4 времени: игроки отмечают в опросе, когда могут; легионы ставятся на два из них.</div>
+    <div class="grid2">
+      <div class="detail-field"><label>Время 1</label><input id="slot-0"></div>
+      <div class="detail-field"><label>Время 2</label><input id="slot-1"></div>
+      <div class="detail-field"><label>Время 3</label><input id="slot-2"></div>
+      <div class="detail-field"><label>Время 4</label><input id="slot-3"></div>
+    </div>
+    <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+      <div class="muted" style="margin-bottom:8px;"><strong>Ивент «Литейная»</strong> — на какое время ставим легионы:</div>
+      <div class="row">
+        <label class="small">Легион 1 → <select id="leg1-slot"></select></label>
+        <label class="small">Легион 2 → <select id="leg2-slot"></select></label>
+        <button class="primary" onclick="saveSlots()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+  <div class="card"><h3 style="margin-top:0; font-size:15px;">Опрос: кто в какое время может</h3><div id="vote-summary"></div></div>
+</div>
+
+<!-- ================= TAB 4: BALANCE ================= -->
+<div id="balance" class="panel">
+  <div class="card">
+    <h3 style="margin-top:0; font-size:15px;">Формирование легионов</h3>
+    <div class="muted" style="margin-bottom:8px;">
+      Матчмейкинг в игре: <strong>сила войска Топ-20</strong> (основа+запас). Балансируем её + основу 30, БМ, топки.
+      ★ DM +5% к приоритету. Кто может оба времени → сначала <strong>19:00</strong>, потом 21:00.
+      Якоря: <strong>Леголас → 21:00</strong>, <strong>Виктория → 19:00</strong> (не двигаются обменами).
+      <span class="badge b-eye">👁 идёт</span> — игрок отмечен глазом.
+    </div>
+    <button class="big" onclick="autoDistribute()">Сформировать легионы (авто)</button>
+    <div class="row">
+      <button class="good" onclick="optimizeBalance()">Улучшить баланс (обмены)</button>
+      <button onclick="copyLists()">Скопировать списки</button>
+    </div>
+    <div id="auto-report" class="report-box" style="margin-top:10px; display:none;"></div>
+    <div class="grid2" style="margin-top:10px;">
+      <div class="card" style="background:var(--card2); margin:0;">
+        <h3 style="margin-top:0; font-size:14px;">Легион 1 — <span id="l1-time-label"></span></h3>
+        <div id="l1-kpi"></div>
+        <div class="muted" style="margin:5px 0;">Основа 30 / Запас 10</div>
+        <div id="l1-list" style="max-height:400px; overflow:auto;"></div>
+      </div>
+      <div class="card" style="background:var(--card2); margin:0;">
+        <h3 style="margin-top:0; font-size:14px;">Легион 2 — <span id="l2-time-label"></span></h3>
+        <div id="l2-kpi"></div>
+        <div class="muted" style="margin:5px 0;">Основа 30 / Запас 10</div>
+        <div id="l2-list" style="max-height:400px; overflow:auto;"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0; font-size:15px;">Предложения по обмену</h3>
+    <div id="swap-suggestions"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0; font-size:15px;">Не распределены</h3>
+    <div id="unassigned-list"></div>
+  </div>
+</div>
+
+<!-- ================= ADD PLAYER MODAL ================= -->
+<div id="add-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Новый игрок</h3>
+      <button class="icon-btn" onclick="closeAddModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-grid">
+        <div class="field"><label>Ник</label><input id="p-nick" placeholder="Ник" autocomplete="off"></div>
+        <div class="field"><label>Сила войска</label><input id="p-troop" placeholder="4.14 или 4,14"></div>
+        <div class="field"><label>БМ</label>
+          <input id="p-bm" placeholder="444 226 951"
+            onblur="if(this.value.trim()) this.value=fmtBmInput(parseBm(this.value))">
+        </div>
+        <div class="field"><label>Топка / FC</label><select id="p-furnace"></select></div>
+        <div class="field"><label>Пехота</label><select id="p-ci"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+        <div class="field"><label>Копья</label><select id="p-cl"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+        <div class="field"><label>Луки</label><select id="p-cm"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+        <div class="field"><label>Подтвердил в личке</label>
+          <label class="chip" style="width:fit-content;"><input type="checkbox" id="p-dm"> ★ DM</label>
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <label style="font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase;">1. Опрос (от лидера): когда может</label>
+        <div class="chips" id="add-avail-wrap"></div>
+      </div>
+      <div style="margin-top:10px;">
+        <label style="font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase;">2. Литейная (в ивенте): когда может</label>
+        <div class="chips" id="add-avail-event-wrap"></div>
+      </div>
+      <div class="row" style="margin-top:14px;">
+        <select id="p-status">
+          <option value="confirmed">Точно идёт</option>
+          <option value="tentative">Под вопросом</option>
+          <option value="no">Точно не идёт</option>
+          <option value="vacation">Отпуск</option>
+        </select>
+        <label class="small">Отпуск с <input type="date" id="p-vac-from"></label>
+        <label class="small">по <input type="date" id="p-vac-to"></label>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeAddModal()">Отмена</button>
+      <button class="primary" onclick="addPlayer()">Добавить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= EDIT PLAYER MODAL (for table view) ================= -->
+<div id="edit-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="edit-modal-title">Редактирование</h3>
+      <button class="icon-btn" onclick="closeEditModal()">✕</button>
+    </div>
+    <div class="modal-body" id="edit-modal-body"></div>
+    <div class="modal-foot">
+      <button class="danger" onclick="removePlayerFromEdit()">Удалить</button>
+      <div style="flex:1"></div>
+      <button onclick="closeEditModal()">Закрыть</button>
+      <button class="primary" onclick="saveEditModal()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STATUS = {
+  confirmed: { label: 'Точно идёт', cls: 'b-conf' },
+  tentative: { label: 'Под вопросом', cls: 'b-tent' },
+  no:        { label: 'Точно не идёт', cls: 'b-no' },
+  vacation:  { label: 'Отпуск', cls: 'b-vac' }
+};
+
+const EYE_OPEN_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const EYE_CLOSED_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0112 19c-6.5 0-10-7-10-7a21.8 21.8 0 015.06-5.94M9.9 4.24A10.94 10.94 0 0112 5c6.5 0 10 7 10 7a21.8 21.8 0 01-2.16 3.19m-6.72-1.07a3 3 0 01-4.24-4.24"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`;
+
+const STORAGE_KEY = 'foundry_state_v5';
+let state = {
+  players: [],
+  slots: ['08:00','13:00','19:00','21:00'],
+  legionSlot: { 1:3, 2:2 },
+  _lastExport: 0
+};
+let autoSaveHandle = null;
+let savingToFile = false;
+let pendingFileSave = false;
+let ratingSort = 'bm';
+let playersView = 'table'; // 'table' | 'cards'
+let playersSort = { col: 'nick', dir: 1 }; // 1 asc, -1 desc
+const openCards = new Set();
+let editingId = null;
+
+function setPlayersSort(col){
+  if (playersSort.col === col) playersSort.dir *= -1;
+  else { playersSort.col = col; playersSort.dir = (col === 'nick' || col === 'status') ? 1 : -1; }
+  renderPlayers();
+}
+function sortArrow(col){
+  if (playersSort.col !== col) return '';
+  return playersSort.dir === 1 ? ' ▲' : ' ▼';
+}
+function statusOrder(p){
+  if (p.never) return 5;
+  const m = { confirmed: 0, tentative: 1, vacation: 2, no: 3 };
+  return m[p.status] ?? 4;
+}
+function countAvail(arr){ return (arr||[]).filter(Boolean).length; }
+
+function uid(){ return Math.random().toString(36).slice(2,9); }
+function isActiveGoing(p){
+  return !p.never && (p.status === 'confirmed' || p.status === 'tentative');
+}
+
+/* ============ EYE / HIDE HELPERS ============ */
+function eyeBtnHTML(p){
+  const hidden = !!p.eyeHidden;
+  const title = hidden ? 'Показать игрока (скрыт глазом)' : 'Скрыть строку вниз (я его распределила)';
+  return `<button class="eye-btn ${hidden?'is-hidden':''}" title="${title}" onclick="event.stopPropagation(); toggleEye('${p.id}', this)">${hidden ? EYE_CLOSED_SVG : EYE_OPEN_SVG}</button>`;
+}
+function toggleEye(id, btn){
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  const willHide = !p.eyeHidden;
+  const showHidden = document.getElementById('show-hidden-eye')?.checked;
+  if (willHide && !showHidden && btn){
+    const container = btn.closest('tr, .player-card');
+    if (container){
+      container.classList.add('row-slide-down');
+      setTimeout(() => {
+        p.eyeHidden = true;
+        saveState();
+        renderAll();
+      }, 260);
+      return;
+    }
+  }
+  p.eyeHidden = willHide;
+  saveState();
+  renderAll();
+}
+function toggleMasterEye(){
+  if (!state.players.length) return;
+  const allHidden = state.players.every(p => p.eyeHidden);
+  state.players.forEach(p => { p.eyeHidden = !allHidden; });
+  saveState();
+  renderAll();
+}
+function updateMasterEyeUI(){
+  const btn = document.getElementById('master-eye-btn');
+  const wrap = document.getElementById('hidden-count-wrap');
+  if (!btn) return;
+  const total = state.players.length;
+  const hidden = state.players.filter(p=>p.eyeHidden).length;
+  const allHidden = total > 0 && hidden === total;
+  btn.innerHTML = `${allHidden ? EYE_OPEN_SVG : EYE_CLOSED_SVG}<span>${allHidden ? 'Открыть всех' : 'Скрыть всех'}</span>`;
+  btn.title = allHidden ? 'Открыть всех игроков обратно' : 'Скрыть всех игроков (они всё равно учитываются)';
+  if (wrap){
+    wrap.innerHTML = hidden > 0 ? ` · <span class="badge b-eye" title="Скрыто глазом">👁 ${hidden}</span>` : '';
+  }
+}
+
+/* ============ NUMBER / BM HELPERS ============ */
+function parseBm(v){
+  if (typeof v === 'number') return Math.max(0, Math.round(v)) || 0;
+  let s = String(v ?? '').trim();
+  if (!s) return 0;
+  const hasM = /(?:[mм]|млн)\s*$/i.test(s);
+  s = s.replace(/(?:[mм]|млн)\s*$/i, '').trim();
+  let cleaned = s.replace(/[^\d.,]/g, '');
+  if (!cleaned) return 0;
+  if (hasM){
+    cleaned = cleaned.replace(/,/g, '.');
+    const parts = cleaned.split('.');
+    if (parts.length > 1) cleaned = parts.slice(0, -1).join('') + '.' + parts.slice(-1)[0];
+    const n = Number(cleaned);
+    return isFinite(n) ? Math.max(0, Math.round(n * 1e6)) : 0;
+  }
+  const lastDot = cleaned.lastIndexOf('.');
+  const lastComma = cleaned.lastIndexOf(',');
+  if (lastDot !== -1 && lastComma !== -1){
+    if (lastDot > lastComma) cleaned = cleaned.replace(/,/g, '');
+    else cleaned = cleaned.replace(/\./g, '').replace(/,/g, '.');
+  } else if (lastComma !== -1 || lastDot !== -1){
+    const sep = lastComma !== -1 ? ',' : '.';
+    const parts = cleaned.split(sep);
+    if (parts.length > 2) cleaned = parts.join('');
+    else if (parts.length === 2){
+      if (parts[1].length === 3 && parts[0].length <= 3) cleaned = parts[0] + parts[1];
+      else cleaned = parts[0] + '.' + parts[1];
+    }
+  }
+  let n = Number(cleaned);
+  if (!isFinite(n)) return 0;
+  return Math.max(0, Math.round(n));
+}
+function parseTroop(v){
+  if (typeof v === 'number') return isFinite(v) ? Math.max(0, v) : 0;
+  let s = String(v ?? '').trim();
+  if (!s) return 0;
+  s = s.replace(/[\s\u00A0_]/g, '');
+  if (s.includes(',') && !s.includes('.')){
+    const parts = s.split(',');
+    if (parts.length === 2 && parts[1].length <= 2) s = parts[0] + '.' + parts[1];
+    else s = parts.join('');
+  } else {
+    s = s.replace(/,/g, '');
+  }
+  const n = Number(s);
+  return isFinite(n) ? Math.max(0, n) : 0;
+}
+function fmtBmInput(n){
+  const num = Math.max(0, Math.round(Number(n) || 0));
+  return String(num).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+function fmtNumRu(n){
+  const num = Number(n) || 0;
+  return num.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+}
+function fmtBMM(n){
+  const m = (Number(n) || 0) / 1e6;
+  return m.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' М';
+}
+function bmTitle(n){ return fmtNumRu(n); }
+
+/* ============ HEX BADGES ============ */
+function crystalHex(level){
+  const lv = Math.max(0, Math.min(5, Number(level) || 0));
+  const cls = lv >= 1 && lv <= 5 ? `hex-c${lv}` : 'hex-c0';
+  return `<span class="hex-wrap ${cls}" title="Кристалл: ${lv}"><span class="hex"><span class="hex-inner">${lv}</span></span></span>`;
+}
+function furnaceHex(f){
+  if (!f) return `<span class="hex-wrap hex-c0"><span class="hex"><span class="hex-inner">0</span></span></span>`;
+  if (f.startsWith('FC')){
+    const n = f.slice(2);
+    return `<span class="hex-wrap hex-fc" title="Топка: ${f}"><span class="hex"><span class="hex-inner">${n}</span></span></span>`;
+  }
+  const n = f.replace('T','');
+  return `<span class="hex-wrap hex-t" title="Топка: ${f}"><span class="hex"><span class="hex-inner">${n}</span></span></span>`;
+}
+function summaryHexes(p){
+  return `<div class="ps-hexes">
+    <div class="hex-wrap">${furnaceHex(p.furnace)}<span class="hex-cap">Топка</span></div>
+    <div class="hex-wrap">${crystalHex(p.ci)}<span class="hex-cap">Пех</span></div>
+    <div class="hex-wrap">${crystalHex(p.cl)}<span class="hex-cap">Коп</span></div>
+    <div class="hex-wrap">${crystalHex(p.cm)}<span class="hex-cap">Лук</span></div>
+  </div>`;
+}
+function crystalMini(p){
+  const mk = (v, label) => {
+    const lv = Number(v)||0;
+    return `<span class="c-pill lv${lv}" title="${label}: ${lv}">${lv}</span>`;
+  };
+  return `<span class="crystal-mini">${mk(p.ci,'Пехота')}${mk(p.cl,'Копья')}${mk(p.cm,'Луки')}</span>`;
+}
+function furnaceTag(f){
+  if (!f) return '—';
+  if (f.startsWith('FC')) return `<span class="furnace-tag fc">${f}</span>`;
+  return `<span class="furnace-tag">${f}</span>`;
+}
+function slotsDots(arr, titlePrefix, playerId, which){
+  const a = arr || [false,false,false,false];
+  const clickable = !!(playerId && which);
+  return `<div class="slots-cell">${a.map((on,i) => {
+    const t = state.slots[i] || (i+1);
+    const short = String(t).replace(/:00$/,'').replace(/^0/,'');
+    const cls = `slot-dot ${on?'on':''}${clickable?' clickable':''}`;
+    const title = `${titlePrefix||''}${t}${clickable?' — клик вкл/выкл':''}`;
+    if (clickable) {
+      return `<span class="${cls}" title="${title}" onclick="event.stopPropagation(); toggleSlot('${playerId}',${i},'${which}')">${short}</span>`;
+    }
+    return `<span class="${cls}" title="${title}">${short}</span>`;
+  }).join('')}</div>`;
+}
+function toggleSlot(id, idx, which){
+  const p = state.players.find(x=>x.id===id);
+  if (!p || p.never) return;
+  const key = which === 'availEvent' ? 'availEvent' : 'avail';
+  if (!p[key]) p[key] = [false,false,false,false];
+  p[key][idx] = !p[key][idx];
+  saveState();
+  const wrap = document.querySelector('#players-list .table-wrap');
+  const scrollTop = wrap ? wrap.scrollTop : 0;
+  const winScroll = window.scrollY;
+  renderPlayers();
+  requestAnimationFrame(() => {
+    const wrap2 = document.querySelector('#players-list .table-wrap');
+    if (wrap2) wrap2.scrollTop = scrollTop;
+    window.scrollTo(0, winScroll);
+  });
+}
+function availMismatch(p){
+  const a = p.avail || [false,false,false,false];
+  const e = p.availEvent || [false,false,false,false];
+  return a.some((v,i) => !!v !== !!e[i]);
+}
+
+/* ============ SAVE / LOAD ============ */
+function saveState(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+  if (autoSaveHandle) writeToAutoSaveFile();
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = JSON.parse(raw);
+  }catch(e){}
+  if (!state.players) state.players = [];
+  if (!state.slots) state.slots = ['08:00','13:00','19:00','21:00'];
+  if (!state.legionSlot) state.legionSlot = {1:3,2:2};
+  if (!state._lastExport) state._lastExport = 0;
+  delete state.crystalWeights;
+  state.players.forEach(p => {
+    if (p.troopPower === undefined) p.troopPower = 0;
+    if (typeof p.troopPower === 'string') p.troopPower = parseTroop(p.troopPower);
+    if (p.bm === undefined) p.bm = 0;
+    p.bm = Math.max(0, Math.round(Number(p.bm) || 0));
+    if (p.vacFrom === undefined) p.vacFrom = '';
+    if (p.vacTo === undefined) p.vacTo = '';
+    if (!p.avail) p.avail = [false,false,false,false];
+    if (!p.availEvent) p.availEvent = [false,false,false,false];
+    if (p.never === undefined) p.never = false;
+    if (p.eyeHidden === undefined) p.eyeHidden = false;
+  });
+}
+
+async function chooseAutoSaveFile(){
+  if (!window.showSaveFilePicker){ alert('Авто-файл доступен в Chrome/Edge на ПК. Используй "Скачать JSON".'); return; }
+  try{
+    autoSaveHandle = await window.showSaveFilePicker({
+      suggestedName:'foundry_backup.json',
+      types:[{ description:'JSON', accept:{'application/json':['.json']} }]
+    });
+    await writeToAutoSaveFile();
+    updateHeaderStatus();
+  }catch(e){ if (e.name !== 'AbortError') alert(e.message); }
+}
+async function writeToAutoSaveFile(){
+  if (!autoSaveHandle) return;
+  if (savingToFile){ pendingFileSave = true; return; }
+  savingToFile = true;
+  try{
+    const w = await autoSaveHandle.createWritable();
+    await w.write(JSON.stringify(state, null, 2));
+    await w.close();
+    state._lastExport = Date.now();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    updateHeaderStatus();
+  }catch(e){ console.error(e); }
+  savingToFile = false;
+  if (pendingFileSave){ pendingFileSave = false; writeToAutoSaveFile(); }
+}
+function manualDownload(){
+  state._lastExport = Date.now();
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'foundry_backup_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  saveState();
+  updateHeaderStatus();
+}
+async function loadFromFile(){
+  if (!window.showOpenFilePicker){ document.getElementById('file-import').click(); return; }
+  try{
+    const [handle] = await window.showOpenFilePicker({ types:[{ description:'JSON', accept:{'application/json':['.json']} }] });
+    const file = await handle.getFile();
+    state = JSON.parse(await file.text());
+    delete state.crystalWeights;
+    saveState(); renderAll(); updateHeaderStatus();
+  }catch(e){ if (e.name !== 'AbortError') alert(e.message); }
+}
+function importJSON(e){
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try{
+      state = JSON.parse(ev.target.result);
+      delete state.crystalWeights;
+      saveState(); renderAll(); updateHeaderStatus();
+    }catch(err){ alert('Ошибка чтения файла'); }
+  };
+  reader.readAsText(file);
+}
+function updateHeaderStatus(){
+  const fs = document.getElementById('file-status');
+  fs.innerHTML = autoSaveHandle
+    ? `📁 <span class="storage-ok">${autoSaveHandle.name}</span>`
+    : `📁 <span class="storage-warn">файл не выбран</span>`;
+  const warn = document.getElementById('backup-warning');
+  const days = state._lastExport ? (Date.now() - state._lastExport) / 86400000 : 999;
+  if (days > 3){
+    warn.style.display = 'block';
+    warn.innerHTML = `⚠️ ${state._lastExport ? `Последний бэкап ${Math.floor(days)} дн. назад.` : 'Бэкап ещё не делался.'} Нажми «Скачать JSON» или настрой «Авто-файл».`;
+  } else warn.style.display = 'none';
+}
+
+/* ============ HELPERS ============ */
+function fillFurnaceSelect(){
+  const sel = document.getElementById('p-furnace');
+  sel.innerHTML = '';
+  for (let i=1;i<=30;i++) sel.innerHTML += `<option value="T${i}">Топка ${i}</option>`;
+  for (let i=1;i<=5;i++)  sel.innerHTML += `<option value="FC${i}">FC${i}</option>`;
+}
+function furnaceRank(f){
+  if (!f) return 0;
+  if (f.startsWith('FC')) return 30 + parseInt(f.slice(2));
+  return parseInt(f.replace('T','')) || 0;
+}
+function priorityTroop(p){ return (Number(p.troopPower) || 0) * (p.dm ? 1.05 : 1); }
+
+/* ============ ADD PLAYER MODAL ============ */
+function openAddModal(){
+  renderAddAvail();
+  document.getElementById('add-modal').classList.add('open');
+  setTimeout(() => document.getElementById('p-nick').focus(), 50);
+}
+function closeAddModal(){
+  document.getElementById('add-modal').classList.remove('open');
+  resetAddForm();
+}
+function resetAddForm(){
+  document.getElementById('p-nick').value = '';
+  document.getElementById('p-troop').value = '';
+  document.getElementById('p-bm').value = '';
+  document.getElementById('p-furnace').value = 'T1';
+  document.getElementById('p-ci').value = '0';
+  document.getElementById('p-cl').value = '0';
+  document.getElementById('p-cm').value = '0';
+  document.getElementById('p-dm').checked = false;
+  document.getElementById('p-status').value = 'confirmed';
+  document.getElementById('p-vac-from').value = '';
+  document.getElementById('p-vac-to').value = '';
+  [0,1,2,3].forEach(i => {
+    const el = document.getElementById('add-avail-'+i); if (el) el.checked = false;
+    const elE = document.getElementById('add-avail-event-'+i); if (elE) elE.checked = false;
+  });
+  const nev = document.getElementById('add-avail-never'); if (nev) nev.checked = false;
+}
+function renderAddAvail(){
+  const wrap = document.getElementById('add-avail-wrap');
+  wrap.innerHTML =
+    state.slots.map((s,i) =>
+      `<label class="chip"><input type="checkbox" id="add-avail-${i}" onchange="onAddAvailChange(this.checked)"> 🕒 ${s}</label>`
+    ).join('') +
+    `<label class="chip nev"><input type="checkbox" id="add-avail-never" onchange="onAddNeverChange(this.checked)"> 🚫 Не идёт вообще</label>`;
+  const wrapE = document.getElementById('add-avail-event-wrap');
+  wrapE.innerHTML =
+    state.slots.map((s,i) =>
+      `<label class="chip"><input type="checkbox" id="add-avail-event-${i}" onchange="onAddAvailChange(this.checked)"> 🕒 ${s}</label>`
+    ).join('');
+}
+function onAddAvailChange(checked){
+  if (checked){ const nev = document.getElementById('add-avail-never'); if (nev) nev.checked = false; }
+}
+function onAddNeverChange(checked){
+  if (checked) {
+    [0,1,2,3].forEach(i => {
+      const el = document.getElementById('add-avail-'+i); if (el) el.checked = false;
+      const elE = document.getElementById('add-avail-event-'+i); if (elE) elE.checked = false;
+    });
+  }
+}
+function addPlayer(){
+  const nickEl = document.getElementById('p-nick');
+  const nick = nickEl.value.trim();
+  if (!nick){ nickEl.focus(); return alert('Введите ник'); }
+  if (state.players.some(p => p.nick.toLowerCase() === nick.toLowerCase())){
+    if (!confirm('Игрок с таким ником уже есть. Всё равно добавить?')) return;
+  }
+  const never = document.getElementById('add-avail-never')?.checked || false;
+  const avail = never ? [false,false,false,false] : [0,1,2,3].map(i => {
+    const el = document.getElementById('add-avail-'+i);
+    return el ? el.checked : false;
+  });
+  const availEvent = never ? [false,false,false,false] : [0,1,2,3].map(i => {
+    const el = document.getElementById('add-avail-event-'+i);
+    return el ? el.checked : false;
+  });
+  state.players.push({
+    id: uid(), nick,
+    troopPower: parseTroop(document.getElementById('p-troop').value),
+    bm: parseBm(document.getElementById('p-bm').value),
+    furnace: document.getElementById('p-furnace').value,
+    ci: Number(document.getElementById('p-ci').value),
+    cl: Number(document.getElementById('p-cl').value),
+    cm: Number(document.getElementById('p-cm').value),
+    dm: document.getElementById('p-dm').checked,
+    avail, availEvent, never,
+    status: document.getElementById('p-status').value,
+    vacFrom: document.getElementById('p-vac-from').value,
+    vacTo: document.getElementById('p-vac-to').value,
+    legion: null, role: null,
+    eyeHidden: false
+  });
+  closeAddModal();
+  saveState(); renderAll();
+}
+
+/* ============ VIEW TOGGLE ============ */
+function setPlayersView(v){
+  playersView = v;
+  document.getElementById('btn-view-table').classList.toggle('active', v === 'table');
+  document.getElementById('btn-view-cards').classList.toggle('active', v === 'cards');
+  renderPlayers();
+}
+
+/* ============ RENDER PLAYERS ============ */
+function getFilteredPlayers(){
+  const q = document.getElementById('search-nick').value.toLowerCase();
+  const fStatus = document.getElementById('filter-status').value;
+  const fTime = document.getElementById('filter-time')?.value ?? 'all';
+  const noTroop = document.getElementById('filter-no-troop')?.checked || false;
+  const noCrystals = document.getElementById('filter-no-crystals')?.checked || false;
+  const showHiddenEye = document.getElementById('show-hidden-eye')?.checked || false;
+
+  let list = state.players.filter(p => {
+    // Глаз: если скрыт и не включён показ скрытых — исключаем из списка
+    if (p.eyeHidden && !showHiddenEye) return false;
+
+    if (q && !p.nick.toLowerCase().includes(q)) return false;
+    if (fStatus === 'never') { if (!p.never) return false; }
+    else if (fStatus) { if (p.status !== fStatus) return false; }
+
+    if (fTime !== 'all') {
+      const explicitNonGoing = (fStatus === 'no' || fStatus === 'vacation' || fStatus === 'never');
+      if (!explicitNonGoing && !isActiveGoing(p)) return false;
+      if (fTime === 'notime') {
+        if (countAvail(p.avail) > 0 || countAvail(p.availEvent) > 0) return false;
+      } else if (fTime === 'notime-poll') {
+        if (countAvail(p.avail) > 0) return false;
+      } else if (fTime === 'notime-event') {
+        if (countAvail(p.availEvent) > 0) return false;
+      } else if (fTime === 'has-time') {
+        if (countAvail(p.avail) === 0 && countAvail(p.availEvent) === 0) return false;
+      } else if (fTime === 'has-event') {
+        if (countAvail(p.availEvent) === 0) return false;
+      } else if (fTime === 'multi') {
+        if (countAvail(p.avail) < 2) return false;
+      } else if (fTime === 'mismatch') {
+        if (!availMismatch(p)) return false;
+      } else {
+        const idx = Number(fTime);
+        if (!p.avail || !p.avail[idx]) return false;
+      }
+    }
+    if ((noTroop || noCrystals) && p.status === 'no') return false;
+    if (noTroop && (Number(p.troopPower) || 0) > 0) return false;
+    if (noCrystals && p.ci > 0 && p.cl > 0 && p.cm > 0) return false;
+    return true;
+  });
+
+  const dir = playersSort.dir;
+  const col = playersSort.col;
+  list.sort((a, b) => {
+    let cmp = 0;
+    if (col === 'nick') cmp = a.nick.localeCompare(b.nick, 'ru');
+    else if (col === 'status') cmp = statusOrder(a) - statusOrder(b) || a.nick.localeCompare(b.nick, 'ru');
+    else if (col === 'troop') cmp = (Number(a.troopPower)||0) - (Number(b.troopPower)||0);
+    else if (col === 'bm') cmp = (Number(a.bm)||0) - (Number(b.bm)||0);
+    else if (col === 'furnace') cmp = furnaceRank(a.furnace) - furnaceRank(b.furnace);
+    else if (col === 'poll') cmp = countAvail(a.avail) - countAvail(b.avail);
+    else if (col === 'event') cmp = countAvail(a.availEvent) - countAvail(b.availEvent);
+    else if (col === 'legion') cmp = (a.legion||99) - (b.legion||99) || ((a.role==='main'?0:1) - (b.role==='main'?0:1));
+    return cmp * dir;
+  });
+  return list;
+}
+
+function renderPlayers(){
+  const list = document.getElementById('players-list');
+  document.getElementById('player-count').textContent = state.players.length;
+  updateMasterEyeUI();
+
+  const filtered = getFilteredPlayers();
+  const hiddenCount = state.players.filter(p=>p.eyeHidden).length;
+  const showHiddenEye = document.getElementById('show-hidden-eye')?.checked || false;
+
+  if (!filtered.length){
+    if (hiddenCount > 0 && !showHiddenEye) {
+      list.innerHTML = `<div class="card empty-state">Все игроки скрыты глазом (${hiddenCount} чел.) и учитываются в расчётах.<br><br><button class="primary" onclick="toggleMasterEye()">Открыть всех обратно</button></div>`;
+    } else {
+      list.innerHTML = '<div class="card empty-state">Нет игроков под фильтр.</div>';
+    }
+    return;
+  }
+
+  if (playersView === 'table') {
+    renderPlayersTable(filtered, list);
+  } else {
+    renderPlayersCards(filtered, list);
+  }
+}
+
+function renderPlayersTable(filtered, list){
+  const rows = filtered.map(p => {
+    const st = STATUS[p.status] || STATUS.tentative;
+    const isNo = p.status === 'no' || p.never;
+    const legTime = p.legion ? (state.slots[state.legionSlot[p.legion]] || '') : '';
+    const leg = p.legion
+      ? `<span class="badge ${p.role==='main'?'b-main':'b-res'}">L${p.legion} · ${legTime}${p.role==='main'?' ОСН':' ЗАП'}</span>`
+      : '<span class="muted small">—</span>';
+    const neverBadge = p.never ? `<span class="badge b-never">🚫</span>` : '';
+    const noEventTime = isActiveGoing(p) && (!(p.availEvent||[]).some(Boolean));
+    const noTimeBadge = noEventTime ? `<span class="badge b-notime" title="Нет времени в Литейной">⏳</span>` : '';
+    const mismatch = availMismatch(p) ? `<span class="badge b-notime" title="Опрос и Литейная не совпадают">≠</span>` : '';
+    const eyeBadge = p.eyeHidden ? `<span class="badge b-eye" title="Отмечен глазом">👁</span>` : '';
+
+    return `<tr class="${isNo?'dim':''} ${p.eyeHidden?'eye-hidden-row':''}" data-id="${p.id}">
+      <td class="nick-cell">
+        ${eyeBtnHTML(p)}${p.nick}${p.dm?' <span class="dm-star">★</span>':''}
+        ${eyeBadge}${neverBadge}${noTimeBadge}${mismatch}
+      </td>
+      <td>
+        <select class="status-select ${st.cls}" onchange="quickStatus('${p.id}', this.value)">
+          ${Object.entries(STATUS).map(([k,v]) =>
+            `<option value="${k}" ${p.status===k?'selected':''}>${v.label}</option>`
+          ).join('')}
+        </select>
+      </td>
+      <td class="num num-strong">${fmtNumRu(p.troopPower)}</td>
+      <td class="num" title="${bmTitle(p.bm)}">${fmtBMM(p.bm)}</td>
+      <td>${furnaceTag(p.furnace)}</td>
+      <td>${crystalMini(p)}</td>
+      <td>${slotsDots(p.avail, 'Опрос: ', p.id, 'avail')}</td>
+      <td>${slotsDots(p.availEvent, 'Литейная: ', p.id, 'availEvent')}</td>
+      <td>${leg}</td>
+      <td class="actions-cell">
+        <button class="sm icon" onclick="openEditModal('${p.id}')" title="Редактировать">✎</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  list.innerHTML = `
+    <div class="table-wrap">
+      <table class="players-table">
+        <thead>
+          <tr>
+            <th style="min-width:120px; cursor:pointer;" onclick="setPlayersSort('nick')">Ник${sortArrow('nick')}</th>
+            <th style="min-width:110px; cursor:pointer;" onclick="setPlayersSort('status')">Статус${sortArrow('status')}</th>
+            <th style="cursor:pointer;" onclick="setPlayersSort('troop')">Войско${sortArrow('troop')}</th>
+            <th style="cursor:pointer;" onclick="setPlayersSort('bm')">БМ${sortArrow('bm')}</th>
+            <th style="cursor:pointer;" onclick="setPlayersSort('furnace')">Топка${sortArrow('furnace')}</th>
+            <th title="Пехота / Копья / Луки">П/К/Л</th>
+            <th style="cursor:pointer;" title="Опрос от лидера — клик сортировка" onclick="setPlayersSort('poll')">Опрос${sortArrow('poll')}</th>
+            <th style="cursor:pointer;" title="Литейная — клик сортировка" onclick="setPlayersSort('event')">Литейная${sortArrow('event')}</th>
+            <th style="cursor:pointer;" onclick="setPlayersSort('legion')">Легион${sortArrow('legion')}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="muted small" style="margin-top:6px;">Показано ${filtered.length} из ${state.players.length}. Клик по 👁 — скрыть/показать (на расчёты не влияет). ✎ — полное редактирование. ≠ — опрос и Литейная не совпадают. Распределение смотрит на <strong>Литейную</strong>.</div>
+  `;
+}
+
+function renderPlayersCards(filtered, list){
+  list.innerHTML = filtered.map(p => {
+    const st = STATUS[p.status] || STATUS.tentative;
+    const legBadge = p.legion ? `<span class="badge b-main">Лег ${p.legion}</span>` : '';
+    const roleBadge = p.role ? `<span class="badge ${p.role==='main'?'b-main':'b-res'}">${p.role==='main'?'ОСН':'ЗАП'}</span>` : '';
+    const neverBadge = p.never ? `<span class="badge b-never">🚫 Не идёт вообще</span>` : '';
+    const eyeBadge = p.eyeHidden ? `<span class="badge b-eye">👁</span>` : '';
+    const vac = p.status === 'vacation' && (p.vacFrom || p.vacTo)
+      ? `<span class="vac-badge">Отпуск: ${p.vacFrom||'?'} — ${p.vacTo||'?'}</span>` : '';
+    const activeNoTime = isActiveGoing(p) && (!(p.availEvent||[]).some(Boolean));
+    const noTimeBadge = activeNoTime ? `<span class="badge b-notime">⏳ Без времени</span>` : '';
+    const isOpen = openCards.has(p.id);
+
+    return `
+      <div class="player-card ${isOpen?'open':''} ${p.eyeHidden?'eye-hidden-row':''}" id="card-${p.id}">
+        <div class="player-summary" onclick="toggleCard('${p.id}', event)">
+          <div class="ps-left">
+            ${eyeBtnHTML(p)}
+            <span class="ps-nick">${p.nick}</span>
+            ${p.dm?'<span class="dm-star">★</span>':''}
+            <span class="badge ${st.cls}">${st.label}</span>
+            ${eyeBadge} ${noTimeBadge} ${neverBadge} ${legBadge} ${roleBadge} ${vac}
+          </div>
+          <div class="ps-right">
+            ${summaryHexes(p)}
+            <div class="ps-meta">
+              <span>⚔ <strong>${fmtNumRu(p.troopPower)}</strong></span>
+              <span>💪 <strong title="${bmTitle(p.bm)}">${fmtBMM(p.bm)}</strong></span>
+            </div>
+            <span class="chevron">▾</span>
+          </div>
+        </div>
+        <div class="player-details">
+          <div class="detail-grid">
+            <div class="detail-field"><label>Ник</label><input id="inp-${p.id}-nick" value="${p.nick}" onchange="upd('${p.id}','nick',this.value)"></div>
+            <div class="detail-field"><label>Сила войска</label><input id="inp-${p.id}-troopPower" value="${p.troopPower}" onchange="upd('${p.id}','troopPower',parseTroop(this.value))"></div>
+            <div class="detail-field"><label>БМ</label><input id="inp-${p.id}-bm" value="${fmtBmInput(p.bm)}" onchange="upd('${p.id}','bm',parseBm(this.value))"></div>
+            <div class="detail-field"><label>Топка / FC</label>
+              <select id="inp-${p.id}-furnace" onchange="upd('${p.id}','furnace',this.value)">${fillFurnaceOpts(p.furnace)}</select>
+            </div>
+            <div class="detail-field"><label>Пехота</label>
+              <select onchange="upd('${p.id}','ci',Number(this.value))">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.ci===n?'selected':''}>${n}</option>`).join('')}</select>
+            </div>
+            <div class="detail-field"><label>Копья</label>
+              <select onchange="upd('${p.id}','cl',Number(this.value))">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.cl===n?'selected':''}>${n}</option>`).join('')}</select>
+            </div>
+            <div class="detail-field"><label>Луки</label>
+              <select onchange="upd('${p.id}','cm',Number(this.value))">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.cm===n?'selected':''}>${n}</option>`).join('')}</select>
+            </div>
+            <div class="detail-field"><label>Подтвердил в личке</label>
+              <label class="chip" style="width:fit-content;"><input type="checkbox" ${p.dm?'checked':''} onchange="upd('${p.id}','dm',this.checked)"> ★ DM</label>
+            </div>
+          </div>
+          <div style="margin-bottom:8px;">
+            <label style="font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase;">1. Опрос (от лидера): когда может</label>
+            <div class="chips">
+              ${state.slots.map((s,i)=>`<label class="chip"><input type="checkbox" ${(p.avail||[])[i]?'checked':''} onchange="updAvail('${p.id}',${i},this.checked,'avail')"> 🕒 ${s}</label>`).join('')}
+              <label class="chip nev"><input type="checkbox" ${p.never?'checked':''} onchange="updNever('${p.id}',this.checked)"> 🚫 Не идёт вообще</label>
+            </div>
+          </div>
+          <div style="margin-bottom:8px;">
+            <label style="font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase;">2. Литейная (в ивенте): когда может</label>
+            <div class="chips">
+              ${state.slots.map((s,i)=>`<label class="chip"><input type="checkbox" ${(p.availEvent||[])[i]?'checked':''} onchange="updAvail('${p.id}',${i},this.checked,'availEvent')"> 🕒 ${s}</label>`).join('')}
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:6px;">
+            <span class="small muted">Статус:</span>
+            ${Object.entries(STATUS).map(([k,v])=>`<button class="status-btn ${p.status===k?'active':''}" onclick="setStatusAndClose('${p.id}','${k}')">${v.label}</button>`).join('')}
+          </div>
+          <div class="row">
+            <label class="small">Отпуск с <input type="date" value="${p.vacFrom||''}" onchange="upd('${p.id}','vacFrom',this.value)"></label>
+            <label class="small">по <input type="date" value="${p.vacTo||''}" onchange="upd('${p.id}','vacTo',this.value)"></label>
+            <button class="danger sm" onclick="removePlayer('${p.id}')">🗑 Удалить</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function fillFurnaceOpts(cur){
+  let html = '';
+  for (let i=1;i<=30;i++) html += `<option value="T${i}" ${cur==='T'+i?'selected':''}>Топка ${i}</option>`;
+  for (let i=1;i<=5;i++)  html += `<option value="FC${i}" ${cur==='FC'+i?'selected':''}>FC${i}</option>`;
+  return html;
+}
+function eventAssignButtons(p){
+  const t1 = state.slots[state.legionSlot[1]] || '?';
+  const t2 = state.slots[state.legionSlot[2]] || '?';
+  const on1 = p.legion === 1;
+  const on2 = p.legion === 2;
+  const roleLabel = p.role === 'main' ? 'ОСН' : (p.role === 'reserve' ? 'ЗАП' : '');
+  return `
+    <button class="status-btn ${on1?'active':''}" onclick="assignToLegion('${p.id}',1)" title="Легион 1">
+      Лег 1 · ${t1}${on1 && roleLabel ? ' · '+roleLabel : ''}
+    </button>
+    <button class="status-btn ${on2?'active':''}" onclick="assignToLegion('${p.id}',2)" title="Легион 2">
+      Лег 2 · ${t2}${on2 && roleLabel ? ' · '+roleLabel : ''}
+    </button>
+    <button class="status-btn ${!p.legion?'active':''}" onclick="assignToLegion('${p.id}',null)">Не в ивенте</button>
+  `;
+}
+function assignToLegion(id, leg){
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  if (leg === null){
+    p.legion = null; p.role = null;
+  } else {
+    p.legion = leg;
+    if (!p.role) p.role = 'main';
+    const slotIdx = state.legionSlot[leg];
+    if (typeof slotIdx === 'number') {
+      if (!p.availEvent) p.availEvent = [false,false,false,false];
+      p.availEvent[slotIdx] = true;
+    }
+  }
+  saveState(); renderAll();
+}
+function toggleCard(id, ev){
+  if (ev && ev.target && ev.target.closest && ev.target.closest('input,select,button,label')) return;
+  const el = document.getElementById('card-'+id);
+  if (!el) return;
+  if (openCards.has(id)){ openCards.delete(id); el.classList.remove('open'); }
+  else { openCards.add(id); el.classList.add('open'); }
+}
+function setStatusAndClose(id, status){
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  p.status = status; p.never = false;
+  openCards.delete(id);
+  saveState(); renderAll();
+}
+function quickStatus(id, status){
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  p.status = status;
+  p.never = false;
+  saveState();
+  const wrap = document.querySelector('#players-list .table-wrap');
+  const scrollTop = wrap ? wrap.scrollTop : 0;
+  const winScroll = window.scrollY;
+  renderPlayers();
+  requestAnimationFrame(() => {
+    const wrap2 = document.querySelector('#players-list .table-wrap');
+    if (wrap2) wrap2.scrollTop = scrollTop;
+    window.scrollTo(0, winScroll);
+  });
+}
+function upd(id, field, val){
+  const p = state.players.find(x=>x.id===id);
+  if (p){ p[field]=val; saveState(); renderAll(); }
+}
+function updAvail(id, idx, val, which){
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  if (val) p.never = false;
+  const key = which === 'availEvent' ? 'availEvent' : 'avail';
+  if (!p[key]) p[key] = [false,false,false,false];
+  p[key][idx] = val;
+  saveState(); renderAll();
+}
+function updNever(id, val){
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  p.never = val;
+  if (val) {
+    p.avail = [false,false,false,false];
+    p.availEvent = [false,false,false,false];
+  }
+  saveState(); renderAll();
+}
+function removePlayer(id){
+  if (!confirm('Удалить игрока?')) return;
+  openCards.delete(id);
+  state.players = state.players.filter(x=>x.id!==id);
+  saveState(); renderAll();
+}
+
+/* ============ EDIT MODAL (table view) ============ */
+function openEditModal(id){
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  editingId = id;
+  document.getElementById('edit-modal-title').textContent = `Редактирование: ${p.nick}`;
+  const body = document.getElementById('edit-modal-body');
+  body.innerHTML = `
+    <div class="field-grid">
+      <div class="field"><label>Ник</label><input id="e-nick" value="${p.nick}"></div>
+      <div class="field"><label>Сила войска</label><input id="e-troop" value="${p.troopPower}"></div>
+      <div class="field"><label>БМ</label><input id="e-bm" value="${fmtBmInput(p.bm)}" onblur="if(this.value.trim()) this.value=fmtBmInput(parseBm(this.value))"></div>
+      <div class="field"><label>Топка / FC</label><select id="e-furnace">${fillFurnaceOpts(p.furnace)}</select></div>
+      <div class="field"><label>Пехота</label><select id="e-ci">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.ci===n?'selected':''}>${n}</option>`).join('')}</select></div>
+      <div class="field"><label>Копья</label><select id="e-cl">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.cl===n?'selected':''}>${n}</option>`).join('')}</select></div>
+      <div class="field"><label>Луки</label><select id="e-cm">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.cm===n?'selected':''}>${n}</option>`).join('')}</select></div>
+      <div class="field"><label>Подтвердил в личке</label><label class="chip" style="width:fit-content;"><input type="checkbox" id="e-dm" ${p.dm?'checked':''}> ★ DM</label></div>
+      <div class="field"><label>Глаз / отметка</label><label class="chip" style="width:fit-content;"><input type="checkbox" id="e-eye" ${p.eyeHidden?'checked':''}> 👁 Скрыт / отмечен</label></div>
+    </div>
+    <div style="margin-top:14px;">
+      <label style="font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase;">1. Опрос (от лидера): когда может</label>
+      <div class="chips" id="e-avail-wrap">
+        ${state.slots.map((s,i)=>`<label class="chip"><input type="checkbox" id="e-avail-${i}" ${(p.avail||[])[i]?'checked':''}> 🕒 ${s}</label>`).join('')}
+        <label class="chip nev"><input type="checkbox" id="e-never" ${p.never?'checked':''}> 🚫 Не идёт вообще</label>
+      </div>
+    </div>
+    <div style="margin-top:10px;">
+      <label style="font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase;">2. Литейная (в ивенте): когда может</label>
+      <div class="chips" id="e-avail-event-wrap">
+        ${state.slots.map((s,i)=>`<label class="chip"><input type="checkbox" id="e-avail-event-${i}" ${(p.availEvent||[])[i]?'checked':''}> 🕒 ${s}</label>`).join('')}
+      </div>
+      <div class="muted small" style="margin-top:4px;">Распределение легионов опирается на Литейную. Время легионов — во вкладке «Время / Опрос».</div>
+    </div>
+    <div class="row" style="margin-top:14px;">
+      <select id="e-status">
+        ${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${p.status===k?'selected':''}>${v.label}</option>`).join('')}
+      </select>
+      <label class="small">Отпуск с <input type="date" id="e-vac-from" value="${p.vacFrom||''}"></label>
+      <label class="small">по <input type="date" id="e-vac-to" value="${p.vacTo||''}"></label>
+    </div>
+  `;
+  document.getElementById('edit-modal').classList.add('open');
+}
+function closeEditModal(){
+  document.getElementById('edit-modal').classList.remove('open');
+  editingId = null;
+}
+function saveEditModal(){
+  const p = state.players.find(x=>x.id===editingId);
+  if (!p) return;
+  p.nick = document.getElementById('e-nick').value.trim() || p.nick;
+  p.troopPower = parseTroop(document.getElementById('e-troop').value);
+  p.bm = parseBm(document.getElementById('e-bm').value);
+  p.furnace = document.getElementById('e-furnace').value;
+  p.ci = Number(document.getElementById('e-ci').value);
+  p.cl = Number(document.getElementById('e-cl').value);
+  p.cm = Number(document.getElementById('e-cm').value);
+  p.dm = document.getElementById('e-dm').checked;
+  p.eyeHidden = document.getElementById('e-eye')?.checked || false;
+  p.status = document.getElementById('e-status').value;
+  p.vacFrom = document.getElementById('e-vac-from').value;
+  p.vacTo = document.getElementById('e-vac-to').value;
+  p.never = document.getElementById('e-never').checked;
+  if (p.never) {
+    p.avail = [false,false,false,false];
+    p.availEvent = [false,false,false,false];
+  } else {
+    p.avail = [0,1,2,3].map(i => document.getElementById('e-avail-'+i)?.checked || false);
+    p.availEvent = [0,1,2,3].map(i => document.getElementById('e-avail-event-'+i)?.checked || false);
+  }
+  closeEditModal();
+  saveState(); renderAll();
+}
+function removePlayerFromEdit(){
+  if (!editingId) return;
+  if (!confirm('Удалить игрока?')) return;
+  state.players = state.players.filter(x=>x.id!==editingId);
+  closeEditModal();
+  saveState(); renderAll();
+}
+
+/* ============ RATING ============ */
+function setRatingSort(col){ ratingSort = col; renderRating(); }
+
+function renderRating(){
+  const allPlayers = [...state.players];
+  const activePlayers = allPlayers.filter(p => p.status !== 'no' && !p.never);
+  const excludedPlayers = allPlayers.filter(p => p.status === 'no' || p.never);
+
+  const totalBmAll = allPlayers.reduce((s,p)=>s+(Number(p.bm)||0),0);
+  const totalBmActive = activePlayers.reduce((s,p)=>s+(Number(p.bm)||0),0);
+  const excludedBm = totalBmAll - totalBmActive;
+  const totalTroopAll = allPlayers.reduce((s,p)=>s+(Number(p.troopPower)||0),0);
+  const avgBm = allPlayers.length ? totalBmAll / allPlayers.length : 0;
+  const zeroBmPlayers = allPlayers.filter(p => !p.bm || p.bm <= 0);
+
+  document.getElementById('rating-stats').innerHTML = `
+    <div class="stat"><div class="stat-val">${allPlayers.length}</div><div class="stat-label">Игроков в базе</div></div>
+    <div class="stat"><div class="stat-val good">${fmtBMM(totalBmAll)}</div><div class="stat-label">Сумма БМ (всего)</div></div>
+    <div class="stat"><div class="stat-val">${fmtBMM(totalBmActive)}</div><div class="stat-label">БМ активных</div></div>
+    <div class="stat"><div class="stat-val">${allPlayers.length ? fmtBMM(avgBm) : '0,00 М'}</div><div class="stat-label">Средний БМ</div></div>
+    <div class="stat"><div class="stat-val">${fmtNumRu(totalTroopAll)}</div><div class="stat-label">Сумма войска</div></div>
+  `;
+
+  const warnings = [];
+  if (excludedBm > 0){
+    warnings.push(`Исключено ${excludedPlayers.length} чел. («не идёт»/«не идёт вообще») на сумму ${fmtBMM(excludedBm)}. В «Сумма БМ (всего)» они УЧТЕНЫ.`);
+  }
+  if (zeroBmPlayers.length > 0){
+    warnings.push(`Не заполнен БМ (0) у ${zeroBmPlayers.length} игрок(ов): ${zeroBmPlayers.map(p=>p.nick).slice(0,10).join(', ')}${zeroBmPlayers.length>10?'…':''}`);
+  }
+  document.getElementById('rating-warnings').innerHTML = warnings.length
+    ? `<div class="warning-box" style="margin:0;">⚠️ ${warnings.join('<br>⚠️ ')}</div>` : '';
+
+  document.getElementById('arrow-bm').textContent = ratingSort === 'bm' ? '▼' : '';
+  document.getElementById('arrow-troop').textContent = ratingSort === 'troop' ? '▼' : '';
+
+  const hideNo = document.getElementById('hide-no-in-rating')?.checked || false;
+  const sortedAll = [...allPlayers].sort((a,b) => {
+    if (ratingSort === 'bm') return (Number(b.bm)||0) - (Number(a.bm)||0) || (Number(b.troopPower)||0) - (Number(a.troopPower)||0);
+    return (Number(b.troopPower)||0) - (Number(a.troopPower)||0) || (Number(b.bm)||0) - (Number(a.bm)||0);
+  });
+  const rowsData = sortedAll.map((p, idx) => ({ p, rank: idx + 1 }))
+    .filter(({ p }) => !hideNo || (p.status !== 'no' && !p.never));
+
+  const body = document.getElementById('rating-body');
+  if (!rowsData.length){
+    body.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center; padding:30px;">Нет игроков для рейтинга.</td></tr>';
+    return;
+  }
+  body.innerHTML = rowsData.map(({ p, rank }) => {
+    const rankCls = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
+    const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
+    const st = STATUS[p.status] || STATUS.tentative;
+    const leg = p.legion ? `<span class="badge b-main">L${p.legion}</span>` : '';
+    const role = p.role ? `<span class="badge ${p.role==='main'?'b-main':'b-res'}">${p.role==='main'?'ОСН':'ЗАП'}</span>` : '';
+    const isNo = p.status === 'no' || p.never;
+    const noBadge = p.never ? `<span class="badge b-never">Не идёт вообще</span>` : '';
+    const eyeBadge = p.eyeHidden ? `<span class="badge b-eye" title="Отмечен глазом">👁</span>` : '';
+    return `<tr class="${isNo ? 'dim' : ''}">
+      <td class="rank-num ${rankCls}">${medal || rank}</td>
+      <td><strong>${p.nick}</strong> ${p.dm?'<span class="dm-star">★</span>':''} ${eyeBadge}</td>
+      <td class="num" title="${bmTitle(p.bm)}">${fmtBMM(p.bm)}</td>
+      <td class="num">${fmtNumRu(p.troopPower)}</td>
+      <td>${summaryHexes(p)}</td>
+      <td><span class="badge ${st.cls}">${st.label}</span> ${noBadge} ${leg} ${role}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ============ SLOTS ============ */
+function renderTimeFilterOptions(){
+  const sel = document.getElementById('filter-time');
+  if (!sel) return;
+  const prev = sel.value || 'all';
+  sel.innerHTML =
+    `<option value="all">👥 Все игроки</option>` +
+    `<option value="has-time">✅ Есть время (опрос или литейная)</option>` +
+    `<option value="has-event">✅ Есть время в Литейной</option>` +
+    `<option value="notime">⏳ Нет времени совсем</option>` +
+    `<option value="notime-poll">⏳ Нет в опросе</option>` +
+    `<option value="notime-event">⏳ Нет в Литейной</option>` +
+    `<option value="mismatch">≠ Опрос ≠ Литейная</option>` +
+    `<option value="multi">🕒 2+ в опросе</option>` +
+    state.slots.map((s,i)=>`<option value="${i}">🕒 Опрос: ${s}</option>`).join('');
+  if ([...sel.options].some(o=>o.value===prev)) sel.value = prev;
+  else sel.value = 'all';
+}
+function renderSlots(){
+  renderTimeFilterOptions();
+  for (let i=0;i<4;i++) document.getElementById('slot-'+i).value = state.slots[i];
+  [1,2].forEach(leg => {
+    const sel = document.getElementById('leg'+leg+'-slot');
+    sel.innerHTML = state.slots.map((s,i)=>`<option value="${i}" ${state.legionSlot[leg]===i?'selected':''}>${s}</option>`).join('');
+  });
+  const neverCount = state.players.filter(p=>p.never).length;
+  const activeBase = state.players.filter(p => isActiveGoing(p));
+  const pollRows = state.slots.map((s,i)=>{
+    const total = activeBase.filter(p=>(p.avail||[])[i]).length;
+    const conf = activeBase.filter(p=>(p.avail||[])[i] && p.status==='confirmed').length;
+    return `<div class="kpi"><span><strong>${s}</strong></span><span>Опрос: ${total} (точно ${conf})</span></div>`;
+  }).join('');
+  const eventRows = state.slots.map((s,i)=>{
+    const total = activeBase.filter(p=>(p.availEvent||[])[i]).length;
+    const conf = activeBase.filter(p=>(p.availEvent||[])[i] && p.status==='confirmed').length;
+    const dmc = activeBase.filter(p=>(p.availEvent||[])[i] && p.dm).length;
+    return `<div class="kpi"><span><strong>${s}</strong></span><span>Литейная: ${total} (точно ${conf}, DM ${dmc})</span></div>`;
+  }).join('');
+  document.getElementById('vote-summary').innerHTML =
+    `<div class="muted" style="margin-bottom:6px;"><strong>Опрос (от лидера)</strong></div>${pollRows}` +
+    `<div class="muted" style="margin:10px 0 6px;"><strong>Литейная (в ивенте)</strong></div>${eventRows}` +
+    `<div class="kpi"><span><strong>🚫 Не идёт вообще</strong></span><span>${neverCount}</span></div>`;
+}
+function saveSlots(){
+  for (let i=0;i<4;i++) state.slots[i] = document.getElementById('slot-'+i).value.trim() || state.slots[i];
+  state.legionSlot[1] = Number(document.getElementById('leg1-slot').value);
+  state.legionSlot[2] = Number(document.getElementById('leg2-slot').value);
+  saveState(); renderAll();
+}
+
+/* ============ METRICS ============ */
+function calcMetrics(list){
+  const main = list.filter(x=>x.role==='main');
+  const res  = list.filter(x=>x.role==='reserve');
+  const all  = [...main, ...res];
+  const sortedTroop = [...all].sort((a,b)=>(Number(b.troopPower)||0)-(Number(a.troopPower)||0));
+  const top20 = sortedTroop.slice(0,20);
+  const sortedBm = [...all].sort((a,b)=>(Number(b.bm)||0)-(Number(a.bm)||0));
+  const top20Bm = sortedBm.slice(0,20);
+  return {
+    count: all.length, mainCount: main.length, resCount: res.length,
+    troopAll: all.reduce((s,p)=>s+(Number(p.troopPower)||0),0),
+    troopMain: main.reduce((s,p)=>s+(Number(p.troopPower)||0),0),
+    troopTop20: top20.reduce((s,p)=>s+(Number(p.troopPower)||0),0),
+    bmAll: all.reduce((s,p)=>s+(Number(p.bm)||0),0),
+    bmMain: main.reduce((s,p)=>s+(Number(p.bm)||0),0),
+    bmTop20: top20Bm.reduce((s,p)=>s+(Number(p.bm)||0),0),
+    ci: all.reduce((s,p)=>s+(Number(p.ci)||0),0),
+    cl: all.reduce((s,p)=>s+(Number(p.cl)||0),0),
+    cm: all.reduce((s,p)=>s+(Number(p.cm)||0),0),
+    furnaceSum: all.reduce((s,p)=>s+furnaceRank(p.furnace),0),
+    dmMain: main.filter(p=>p.dm).length,
+    dmRes: res.filter(p=>p.dm).length
+  };
+}
+
+/* ============ AUTO DISTRIBUTE ============ */
+const ANCHORS = [
+  { nick: 'леголас', slotTime: '21' },
+  { nick: 'виктория', slotTime: '19' }
+];
+function isAnchor(p){
+  const n = (p.nick||'').toLowerCase();
+  return ANCHORS.some(a => n === a.nick || n.includes(a.nick));
+}
+function legForSlotIndex(slotIdx){
+  if (state.legionSlot[1] === slotIdx) return 1;
+  if (state.legionSlot[2] === slotIdx) return 2;
+  return null;
+}
+function findSlotIndexByHour(hourStr){
+  const h = String(hourStr).replace(/^0/, '');
+  return state.slots.findIndex(s => String(s).replace(/^0/, '').startsWith(h));
+}
+
+function autoDistribute(){
+  const s1 = state.legionSlot[1], s2 = state.legionSlot[2];
+  state.players.forEach(p => { p.legion = null; p.role = null; });
+
+  const active = state.players.filter(p => isActiveGoing(p));
+  const only1 = [], only2 = [], both = [], none = [];
+  const pinned = [];
+
+  active.forEach(p => {
+    const n = (p.nick||'').toLowerCase();
+    const anchor = ANCHORS.find(a => n === a.nick || n.includes(a.nick));
+    if (anchor){
+      const si = findSlotIndexByHour(anchor.slotTime);
+      const leg = legForSlotIndex(si);
+      if (leg){ pinned.push({ p, leg }); return; }
+    }
+    const ev = p.availEvent || [false,false,false,false];
+    const a1 = ev[s1], a2 = ev[s2];
+    if (a1 && a2) both.push(p);
+    else if (a1) only1.push(p);
+    else if (a2) only2.push(p);
+    else none.push(p);
+  });
+
+  const sortPriority = arr => arr.sort((a,b) => {
+    if (a.status !== b.status) return a.status === 'confirmed' ? -1 : 1;
+    const d = priorityTroop(b) - priorityTroop(a);
+    if (Math.abs(d) > 0.01) return d;
+    return (Number(b.bm)||0) - (Number(a.bm)||0);
+  });
+  sortPriority(only1); sortPriority(only2); sortPriority(both);
+
+  const L = { 1: [], 2: [] };
+  const maxCap = 40;
+
+  pinned.forEach(({ p, leg }) => {
+    if (L[leg].length < maxCap) L[leg].push(p);
+  });
+
+  only1.forEach(p => { if (L[1].length < maxCap) L[1].push(p); });
+  only2.forEach(p => { if (L[2].length < maxCap) L[2].push(p); });
+
+  const slot19 = findSlotIndexByHour('19');
+  const slot21 = findSlotIndexByHour('21');
+  const leg19 = legForSlotIndex(slot19);
+  const leg21 = legForSlotIndex(slot21);
+
+  both.forEach(p => {
+    if (L[1].length >= maxCap && L[2].length >= maxCap) return;
+    if (leg19 && L[leg19].length < maxCap) {
+      L[leg19].push(p);
+      return;
+    }
+    if (leg21 && L[leg21].length < maxCap) {
+      L[leg21].push(p);
+      return;
+    }
+    if (L[1].length < maxCap) L[1].push(p);
+    else if (L[2].length < maxCap) L[2].push(p);
+  });
+
+  [1,2].forEach(leg => {
+    const arr = L[leg];
+    arr.sort((a,b) => {
+      const aa = isAnchor(a) ? 0 : 1;
+      const bb = isAnchor(b) ? 0 : 1;
+      if (aa !== bb) return aa - bb;
+      if (a.status !== b.status) return a.status === 'confirmed' ? -1 : 1;
+      const d = priorityTroop(b) - priorityTroop(a);
+      if (Math.abs(d) > 0.01) return d;
+      return (Number(b.bm)||0) - (Number(a.bm)||0);
+    });
+    arr.forEach((p, idx) => {
+      p.legion = leg;
+      p.role = idx < 30 ? 'main' : 'reserve';
+    });
+  });
+
+  optimizeBalance(false);
+
+  pinned.forEach(({ p, leg }) => {
+    p.legion = leg;
+    if (p.role !== 'main') {
+      const mains = state.players.filter(x => x.legion === leg && x.role === 'main' && !isAnchor(x));
+      if (mains.length) {
+        mains.sort((a,b) => priorityTroop(a) - priorityTroop(b));
+        mains[0].role = 'reserve';
+        p.role = 'main';
+      } else p.role = 'main';
+    }
+  });
+
+  const list1 = state.players.filter(p => p.legion === 1);
+  const list2 = state.players.filter(p => p.legion === 2);
+  const m1 = calcMetrics(list1), m2 = calcMetrics(list2);
+  const conf1 = list1.filter(p=>p.status==='confirmed' && p.role==='main').length;
+  const conf2 = list2.filter(p=>p.status==='confirmed' && p.role==='main').length;
+  const anchorsNote = pinned.map(({p,leg}) => `${p.nick} → L${leg} (${state.slots[state.legionSlot[leg]]})`).join('; ');
+  const rep = document.getElementById('auto-report');
+  rep.style.display = 'block';
+  rep.innerHTML = `
+    <strong>📋 Отчёт:</strong><br>
+    <strong>Легион 1 (${state.slots[s1]}):</strong> всего ${m1.count}, осн ${m1.mainCount}, зап ${m1.resCount}; точно в основе ${conf1}/30; DM осн/зап ${m1.dmMain}/${m1.dmRes}<br>
+    <strong>Легион 2 (${state.slots[s2]}):</strong> всего ${m2.count}, осн ${m2.mainCount}, зап ${m2.resCount}; точно в основе ${conf2}/30; DM осн/зап ${m2.dmMain}/${m2.dmRes}<br>
+    <span class="muted">Якоря: ${anchorsNote || '—'}. Кто мог оба → приоритет 19:00, потом 21:00.</span><br>
+    <span class="muted">Не попали (нет времени в Литейной): ${none.length}</span>
+  `;
+  saveState(); renderAll();
+}
+
+function optimizeBalance(rerender = true){
+  const l1 = state.players.filter(p => p.legion === 1);
+  const l2 = state.players.filter(p => p.legion === 2);
+  if (!l1.length || !l2.length) return;
+  const s1 = state.legionSlot[1], s2 = state.legionSlot[2];
+
+  const score = () => {
+    const m1 = calcMetrics(l1), m2 = calcMetrics(l2);
+    return Math.abs(m1.troopTop20 - m2.troopTop20) * 1.5 +
+           Math.abs(m1.troopMain - m2.troopMain) * 0.5 +
+           Math.abs(m1.bmAll - m2.bmAll) / 1e6 * 0.8 +
+           Math.abs(m1.bmTop20 - m2.bmTop20) / 1e6 * 0.4 +
+           Math.abs(m1.furnaceSum - m2.furnaceSum) * 2;
+  };
+
+  let current = score(), improved = true, iter = 0;
+  while (improved && iter < 300){
+    improved = false; iter++;
+    for (let i = 0; i < l1.length; i++){
+      for (let j = 0; j < l2.length; j++){
+        const a = l1[i], b = l2[j];
+        if (a.role !== b.role) continue;
+        if (isAnchor(a) || isAnchor(b)) continue;
+        if (!(a.availEvent||[])[s2] || !(b.availEvent||[])[s1]) continue;
+        a.legion = 2; b.legion = 1;
+        const s = score();
+        if (s < current - 1){ current = s; improved = true; l1[i] = b; l2[j] = a; }
+        else { a.legion = 1; b.legion = 2; }
+      }
+    }
+  }
+  saveState();
+  if (rerender){ renderBalance(); generateSwapSuggestions(); }
+}
+
+/* ============ RENDER BALANCE ============ */
+function renderBalance(){
+  const l1 = state.players.filter(p => p.legion === 1);
+  const l2 = state.players.filter(p => p.legion === 2);
+  const m1 = calcMetrics(l1), m2 = calcMetrics(l2);
+  document.getElementById('l1-time-label').textContent = state.slots[state.legionSlot[1]];
+  document.getElementById('l2-time-label').textContent = state.slots[state.legionSlot[2]];
+
+  const fmtSignedBM = n => {
+    const sign = n > 0 ? '+' : (n < 0 ? '-' : '');
+    return `${sign}${fmtBMM(Math.abs(n))}`;
+  };
+
+  const kpiHTML = (m, other) => {
+    const dTroopTop = other ? m.troopTop20 - other.troopTop20 : 0;
+    const dBm = other ? m.bmAll - other.bmAll : 0;
+    const troopCls = Math.abs(dTroopTop) < 1 ? 'delta-good' : (Math.abs(dTroopTop) < 500 ? 'delta-warn' : 'delta-bad');
+    const bmCls = Math.abs(dBm) < 1e6 ? 'delta-good' : (Math.abs(dBm) < 5e6 ? 'delta-warn' : 'delta-bad');
+    const fmtSigned = n => (n > 0 ? '+' : '') + fmtNumRu(n);
+    return `
+      <div class="kpi"><span>Сила войска Топ-20</span><strong>${fmtNumRu(m.troopTop20)} ${other ? `<span class="${troopCls}">(${fmtSigned(dTroopTop)})</span>` : ''}</strong></div>
+      <div class="kpi"><span>Сила войска осн (30)</span><strong>${fmtNumRu(m.troopMain)}</strong></div>
+      <div class="kpi"><span>БМ (общая мощь)</span><strong title="${fmtNumRu(m.bmAll)}">${fmtBMM(m.bmAll)} ${other ? `<span class="${bmCls}" title="${fmtNumRu(dBm)}">(${fmtSignedBM(dBm)})</span>` : ''}</strong></div>
+      <div class="kpi"><span>БМ Топ-20</span><strong title="${fmtNumRu(m.bmTop20)}">${fmtBMM(m.bmTop20)}</strong></div>
+      <div class="kpi"><span>Топка+FC (сумма)</span><strong>${m.furnaceSum}</strong></div>
+      <div class="kpi"><span>Крист. П / К / Л</span><strong>${m.ci} / ${m.cl} / ${m.cm}</strong></div>
+      <div class="kpi"><span>Осн / Зап</span><strong>${m.mainCount} / ${m.resCount}</strong></div>
+      <div class="kpi"><span>DM осн / зап</span><strong>${m.dmMain} / ${m.dmRes}</strong></div>
+    `;
+  };
+  document.getElementById('l1-kpi').innerHTML = kpiHTML(m1, m2);
+  document.getElementById('l2-kpi').innerHTML = kpiHTML(m2, m1);
+
+  const renderLegionList = arr => arr
+    .sort((a,b)=>(a.role==='main'?0:1)-(b.role==='main'?0:1) || (Number(b.troopPower)||0) - (Number(a.troopPower)||0))
+    .map(p => `
+      <div class="legion-list-item">
+        <div>
+          <span class="badge ${p.role==='main'?'b-main':'b-res'}">${p.role==='main'?'ОСН':'ЗАП'}</span>
+          ${p.nick} ${p.dm?'<span class="dm-star">★</span>':''}
+          ${p.eyeHidden ? `<span class="badge b-eye" title="Отмечена глазом — идёт / проверена">👁 идёт</span>` : ''}
+          <span class="small muted">| Войско: ${fmtNumRu(p.troopPower)} | БМ: <span title="${bmTitle(p.bm)}">${fmtBMM(p.bm)}</span> | П:${p.ci} К:${p.cl} Л:${p.cm}</span>
+        </div>
+        <button class="sm" onclick="movePlayer('${p.id}')" title="Перенести">→</button>
+      </div>
+    `).join('');
+
+  document.getElementById('l1-list').innerHTML = renderLegionList(l1);
+  document.getElementById('l2-list').innerHTML = renderLegionList(l2);
+
+  const un = state.players.filter(p => !p.legion && isActiveGoing(p));
+  document.getElementById('unassigned-list').innerHTML = un.length
+    ? un.map(p => `<span class="badge b-tent" style="margin:2px">${p.nick}${p.eyeHidden?' 👁':''}</span>`).join(' ')
+    : '<span class="muted">Все распределены.</span>';
+}
+
+function movePlayer(id){
+  const p = state.players.find(x=>x.id===id); if (!p) return;
+  p.legion = p.legion===1?2:(p.legion===2?1:1);
+  saveState(); renderBalance(); generateSwapSuggestions();
+}
+
+/* ============ SWAP SUGGESTIONS ============ */
+function generateSwapSuggestions(){
+  const l1 = state.players.filter(p=>p.legion===1);
+  const l2 = state.players.filter(p=>p.legion===2);
+  const s1 = state.legionSlot[1], s2 = state.legionSlot[2];
+  const box = document.getElementById('swap-suggestions');
+  if (!l1.length || !l2.length){ box.innerHTML = '<span class="muted">Сначала сформируй легионы.</span>'; return; }
+  const m1 = calcMetrics(l1), m2 = calcMetrics(l2);
+  const baseScore = Math.abs(m1.troopTop20-m2.troopTop20)*1.5 + Math.abs(m1.troopMain-m2.troopMain)*0.5 + Math.abs(m1.bmAll-m2.bmAll)/1e6*0.8 + Math.abs(m1.furnaceSum-m2.furnaceSum)*2;
+  const candidates = [];
+  for (const a of l1) for (const b of l2){
+    if (a.role !== b.role) continue;
+    if (isAnchor(a) || isAnchor(b)) continue;
+    if (!(a.availEvent||[])[s2] || !(b.availEvent||[])[s1]) continue;
+    const oldL1 = a.legion, oldL2 = b.legion;
+    a.legion = 2; b.legion = 1;
+    const nl1 = state.players.filter(p=>p.legion===1), nl2 = state.players.filter(p=>p.legion===2);
+    const nm1 = calcMetrics(nl1), nm2 = calcMetrics(nl2);
+    const newScore = Math.abs(nm1.troopTop20-nm2.troopTop20)*1.5 + Math.abs(nm1.troopMain-nm2.troopMain)*0.5 + Math.abs(nm1.bmAll-nm2.bmAll)/1e6*0.8 + Math.abs(nm1.furnaceSum-nm2.furnaceSum)*2;
+    a.legion = oldL1; b.legion = oldL2;
+    if (newScore < baseScore - 1) candidates.push({
+      a, b, newScore,
+      tDiffBefore: m1.troopTop20-m2.troopTop20, tDiffAfter: nm1.troopTop20-nm2.troopTop20,
+      bmDiffBefore: m1.bmAll-m2.bmAll, bmDiffAfter: nm1.bmAll-nm2.bmAll
+    });
+  }
+  candidates.sort((x,y)=>x.newScore-y.newScore);
+  const top = candidates.slice(0,8);
+  if (!top.length){ box.innerHTML = '<span class="muted">Улучшающих обменов не найдено.</span>'; return; }
+  const fmt = n => (n>0?'+':'') + fmtNumRu(Math.round(n));
+  const dcls = v => Math.abs(v)<1e6?'delta-good':(Math.abs(v)<5e6?'delta-warn':'delta-bad');
+  box.innerHTML = top.map(c => `
+    <div class="swap-item">
+      <div class="flex-between">
+        <div><strong>${c.a.nick}</strong> ${c.a.dm?'★':''} ${c.a.eyeHidden?'<span class="badge b-eye">👁</span>':''} (L1, ${c.a.role==='main'?'осн':'зап'}, войско ${fmtNumRu(c.a.troopPower)})
+          ⇄ <strong>${c.b.nick}</strong> ${c.b.dm?'★':''} ${c.b.eyeHidden?'<span class="badge b-eye">👁</span>':''} (L2, ${c.b.role==='main'?'осн':'зап'}, войско ${fmtNumRu(c.b.troopPower)})</div>
+        <button class="primary sm" onclick="applySwap('${c.a.id}','${c.b.id}')">Применить</button>
+      </div>
+      <div class="small" style="margin-top:3px;">
+        Войско Топ-20: <span class="${dcls(c.tDiffBefore)}">${fmt(c.tDiffBefore)}</span> → <span class="${dcls(c.tDiffAfter)}">${fmt(c.tDiffAfter)}</span> |
+        БМ: <span title="${fmtNumRu(c.bmDiffBefore)}">${fmt(c.bmDiffBefore)}</span> → <span title="${fmtNumRu(c.bmDiffAfter)}">${fmt(c.bmDiffAfter)}</span>
+      </div>
+    </div>
+  `).join('');
+}
+function applySwap(id1, id2){
+  const a = state.players.find(p=>p.id===id1), b = state.players.find(p=>p.id===id2);
+  if (!a || !b) return;
+  const tmp = a.legion; a.legion = b.legion; b.legion = tmp;
+  saveState(); renderBalance(); generateSwapSuggestions();
+}
+
+/* ============ COPY LISTS ============ */
+function copyLists(){
+  const l1 = state.players.filter(p=>p.legion===1);
+  const l2 = state.players.filter(p=>p.legion===2);
+  const build = (arr, title, slotIdx) => {
+    const main = arr.filter(p=>p.role==='main').sort((a,b)=>(Number(b.troopPower)||0)-(Number(a.troopPower)||0));
+    const res = arr.filter(p=>p.role==='reserve').sort((a,b)=>(Number(b.troopPower)||0)-(Number(a.troopPower)||0));
+    let s = `${title} (${state.slots[slotIdx]})\n`;
+    s += `Основной (${main.length}):\n`;
+    main.forEach((p,i)=> s += `${i+1}. ${p.nick}${p.eyeHidden?' [👁 идёт]':''} — войско ${fmtNumRu(p.troopPower)}, БМ ${fmtNumRu(p.bm)} (${fmtBMM(p.bm)}), П:${p.ci} К:${p.cl} Л:${p.cm}${p.dm?' ★':''}\n`);
+    s += `\nЗапас (${res.length}):\n`;
+    res.forEach((p,i)=> s += `${i+1}. ${p.nick}${p.eyeHidden?' [👁 идёт]':''} — войско ${fmtNumRu(p.troopPower)}, БМ ${fmtNumRu(p.bm)} (${fmtBMM(p.bm)}), П:${p.ci} К:${p.cl} Л:${p.cm}${p.dm?' ★':''}\n`);
+    return s;
+  };
+  const text = build(l1, 'Легион 1', state.legionSlot[1]) + '\n' + build(l2, 'Легион 2', state.legionSlot[2]);
+  if (navigator.clipboard){
+    navigator.clipboard.writeText(text).then(()=>alert('Списки скопированы в буфер обмена')).catch(()=>prompt('Скопируй вручную:', text));
+  } else prompt('Скопируй вручную:', text);
+}
+
+/* ============ RENDER ALL ============ */
+function fmtSlotList(arr){
+  const a = arr || [];
+  const times = a.map((on,i) => on ? (String(state.slots[i]||'').replace(/:00$/,'').replace(/^0/,'')) : null).filter(Boolean);
+  return times.length ? times.join(', ') : '—';
+}
+function renderStats(){
+  if (!document.getElementById('stats-overview')) return;
+  const all = state.players;
+  const active = all.filter(isActiveGoing);
+  const byStatus = {
+    confirmed: all.filter(p => !p.never && p.status === 'confirmed').length,
+    tentative: all.filter(p => !p.never && p.status === 'tentative').length,
+    no: all.filter(p => !p.never && p.status === 'no').length,
+    vacation: all.filter(p => !p.never && p.status === 'vacation').length,
+    never: all.filter(p => p.never).length
+  };
+  const withDm = all.filter(p => p.dm).length;
+  const zeroTroop = all.filter(p => !(Number(p.troopPower)||0)).length;
+  const zeroBm = all.filter(p => !(Number(p.bm)||0)).length;
+  const totalBm = all.reduce((s,p)=>s+(Number(p.bm)||0),0);
+  const totalTroop = all.reduce((s,p)=>s+(Number(p.troopPower)||0),0);
+
+  document.getElementById('stats-overview').innerHTML = `
+    <div class="stat"><div class="stat-val">${all.length}</div><div class="stat-label">Всего</div></div>
+    <div class="stat"><div class="stat-val good">${byStatus.confirmed}</div><div class="stat-label">Точно идёт</div></div>
+    <div class="stat"><div class="stat-val">${byStatus.tentative}</div><div class="stat-label">Под вопросом</div></div>
+    <div class="stat"><div class="stat-val">${byStatus.no + byStatus.never}</div><div class="stat-label">Не идёт</div></div>
+    <div class="stat"><div class="stat-val">${withDm}</div><div class="stat-label">★ DM</div></div>
+    <div class="stat"><div class="stat-val">${fmtBMM(totalBm)}</div><div class="stat-label">Сумма БМ</div></div>
+    <div class="stat"><div class="stat-val">${fmtNumRu(totalTroop)}</div><div class="stat-label">Сумма войска</div></div>
+    <div class="stat"><div class="stat-val">${zeroBm}</div><div class="stat-label">Без БМ</div></div>
+    <div class="stat"><div class="stat-val">${zeroTroop}</div><div class="stat-label">Без войска</div></div>
+  `;
+
+  const maxSt = Math.max(1, ...Object.values(byStatus));
+  const stRows = [
+    ['Точно идёт', byStatus.confirmed, 'status-conf'],
+    ['Под вопросом', byStatus.tentative, 'status-tent'],
+    ['Не идёт', byStatus.no, 'status-no'],
+    ['Отпуск', byStatus.vacation, 'status-vac'],
+    ['Не идёт вообще', byStatus.never, 'status-never']
+  ].map(([lab, n, cls]) => `
+    <div class="bar-row">
+      <div class="bar-label">${lab}</div>
+      <div class="bar-track"><div class="bar-fill ${cls}" style="width:${(n/maxSt)*100}%"></div></div>
+      <div class="bar-val">${n}</div>
+    </div>
+  `).join('');
+  document.getElementById('stats-status-chart').innerHTML = stRows;
+
+  let same = 0, mismatch = 0, onlyPoll = 0, onlyEvent = 0, noneBoth = 0;
+  active.forEach(p => {
+    const pc = countAvail(p.avail), ec = countAvail(p.availEvent);
+    if (pc === 0 && ec === 0) noneBoth++;
+    else if (pc > 0 && ec === 0) onlyPoll++;
+    else if (pc === 0 && ec > 0) onlyEvent++;
+    else if (availMismatch(p)) mismatch++;
+    else same++;
+  });
+  document.getElementById('stats-compare-summary').innerHTML = `
+    <div class="cmp-grid">
+      <div class="cmp-item"><div class="cmp-val" style="color:var(--good)">${same}</div><div class="cmp-label">Совпадают</div></div>
+      <div class="cmp-item"><div class="cmp-val" style="color:var(--warn)">${mismatch}</div><div class="cmp-label">Разные слоты</div></div>
+      <div class="cmp-item"><div class="cmp-val">${onlyPoll}</div><div class="cmp-label">Только опрос</div></div>
+      <div class="cmp-item"><div class="cmp-val">${onlyEvent}</div><div class="cmp-label">Только Литейная</div></div>
+      <div class="cmp-item"><div class="cmp-val" style="color:var(--bad)">${noneBoth}</div><div class="cmp-label">Нет нигде</div></div>
+    </div>
+    <div class="muted small" style="margin-top:8px;">Считаются только активные (точно / под вопросом)</div>
+  `;
+
+  const pollCounts = [0,1,2,3].map(i => active.filter(p => (p.avail||[])[i]).length);
+  const eventCounts = [0,1,2,3].map(i => active.filter(p => (p.availEvent||[])[i]).length);
+  const maxT = Math.max(1, ...pollCounts, ...eventCounts);
+  document.getElementById('stats-time-chart').innerHTML = `
+    <div class="chart-legend"><span class="leg-poll">Опрос</span><span class="leg-event">Литейная</span></div>
+    ${state.slots.map((s,i) => `
+      <div class="bar-row">
+        <div class="bar-label">${s}</div>
+        <div class="bar-pair">
+          <div class="bar-track"><div class="bar-fill poll" style="width:${(pollCounts[i]/maxT)*100}%"></div></div>
+          <div class="bar-track"><div class="bar-fill event" style="width:${(eventCounts[i]/maxT)*100}%"></div></div>
+        </div>
+        <div class="bar-val" title="Опрос / Литейная">${pollCounts[i]}/${eventCounts[i]}</div>
+      </div>
+    `).join('')}
+  `;
+
+  const s1 = state.legionSlot[1], s2 = state.legionSlot[2];
+  let only1 = 0, only2 = 0, both = 0, none = 0;
+  active.forEach(p => {
+    const ev = p.availEvent || [];
+    const a1 = !!ev[s1], a2 = !!ev[s2];
+    if (a1 && a2) both++;
+    else if (a1) only1++;
+    else if (a2) only2++;
+    else none++;
+  });
+  const cap1 = only1 + both, cap2 = only2 + both;
+  document.getElementById('stats-legion-ready').innerHTML = `
+    <div class="kpi"><span>Легион 1 (${state.slots[s1]})</span><strong>только ${only1} + оба ${both} = до ${cap1} чел.</strong></div>
+    <div class="kpi"><span>Легион 2 (${state.slots[s2]})</span><strong>только ${only2} + оба ${both} = до ${cap2} чел.</strong></div>
+    <div class="kpi"><span>Могут оба времени</span><strong>${both}</strong></div>
+    <div class="kpi"><span>Нет времени под легионы</span><strong style="color:${none?'var(--bad)':'var(--good)'}">${none}</strong></div>
+    <div class="muted small" style="margin-top:6px;">Нужно по 40 на легион (30+10). ${cap1 >= 40 && cap2 >= 40 ? '✅ Людей хватает по времени.' : '⚠️ Может не хватить на полный состав.'}</div>
+  `;
+
+  const mf = document.getElementById('stats-mismatch-filter')?.value || 'all';
+  const rows = active.filter(p => {
+    const pc = countAvail(p.avail), ec = countAvail(p.availEvent);
+    const mm = availMismatch(p);
+    if (mf === 'only-poll') return pc > 0 && ec === 0;
+    if (mf === 'only-event') return pc === 0 && ec > 0;
+    if (mf === 'diff') return pc > 0 && ec > 0 && mm;
+    if (mf === 'none-both') return pc === 0 && ec === 0;
+    return (pc === 0 && ec === 0) || (pc > 0 && ec === 0) || (pc === 0 && ec > 0) || mm;
+  }).sort((a,b) => a.nick.localeCompare(b.nick, 'ru'));
+
+  const body = document.getElementById('stats-mismatch-body');
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:20px;">Расхождений нет 👍</td></tr>';
+  } else {
+    body.innerHTML = rows.map(p => {
+      const pc = countAvail(p.avail), ec = countAvail(p.availEvent);
+      let diff = '';
+      if (pc === 0 && ec === 0) diff = 'нет нигде';
+      else if (pc > 0 && ec === 0) diff = 'только опрос';
+      else if (pc === 0 && ec > 0) diff = 'только Литейная';
+      else diff = 'разные слоты';
+      const st = STATUS[p.status] || STATUS.tentative;
+      return `<tr>
+        <td><strong>${p.nick}</strong>${p.dm?' <span class="dm-star">★</span>':''}</td>
+        <td><span class="badge ${st.cls}">${st.label}</span></td>
+        <td>${fmtSlotList(p.avail)}</td>
+        <td>${fmtSlotList(p.availEvent)}</td>
+        <td><span class="badge b-notime">${diff}</span></td>
+      </tr>`;
+    }).join('');
+  }
+
+  const buckets = [
+    { lab: '0', min: 0, max: 0.01 },
+    { lab: '0–1', min: 0.01, max: 1 },
+    { lab: '1–1.5', min: 1, max: 1.5 },
+    { lab: '1.5–2', min: 1.5, max: 2 },
+    { lab: '2–2.5', min: 2, max: 2.5 },
+    { lab: '2.5–3', min: 2.5, max: 3 },
+    { lab: '3–4', min: 3, max: 4 },
+    { lab: '4+', min: 4, max: 999 }
+  ];
+  const counts = buckets.map(b => active.filter(p => {
+    const t = Number(p.troopPower)||0;
+    return t >= b.min && t < b.max;
+  }).length);
+  const maxB = Math.max(1, ...counts);
+  document.getElementById('stats-troop-chart').innerHTML = buckets.map((b,i) => `
+    <div class="bar-row">
+      <div class="bar-label">${b.lab}</div>
+      <div class="bar-track"><div class="bar-fill troop" style="width:${(counts[i]/maxB)*100}%"></div></div>
+      <div class="bar-val">${counts[i]}</div>
+    </div>
+  `).join('');
+}
+
+function renderAll(){
+  renderPlayers();
+  renderStats();
+  renderRating();
+  renderSlots();
+  renderBalance();
+  generateSwapSuggestions();
+  updateHeaderStatus();
+}
+
+/* ============ TABS ============ */
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById(t.dataset.tab).classList.add('active');
+  });
+});
+
+/* ============ MODAL EVENTS ============ */
+document.getElementById('add-modal').addEventListener('click', e => {
+  if (e.target.id === 'add-modal') closeAddModal();
+});
+document.getElementById('edit-modal').addEventListener('click', e => {
+  if (e.target.id === 'edit-modal') closeEditModal();
+});
+document.getElementById('add-modal').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'date'){
+    e.preventDefault(); addPlayer();
+  }
+});
+
+/* ============ INIT ============ */
+fillFurnaceSelect();
+loadState();
+renderAll();
+</script>
+</body>
+</html>
