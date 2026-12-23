@@ -34,6 +34,7 @@ button.good:hover{background:#0f603b}
 button.danger{color:var(--bad);border-color:#eab5ba}
 button.big{width:100%;padding:14px;font-size:15.5px;margin-bottom:10px}
 button.sm{padding:4px 9px;font-size:12.5px}button.icon{padding:5px 8px;line-height:1}
+button:disabled{opacity:.45;cursor:not-allowed}
 input,select,textarea{background:#fff;border:1px solid var(--border2);border-radius:8px;padding:8px 11px;max-width:100%}
 .panel{display:none}.panel.active{display:block}
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:16px}
@@ -152,7 +153,6 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
 @keyframes slideDownHide{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(16px)}}
 .eye-hidden-row{opacity:.48;background:#13233f!important}
 .b-eye{background:#173a5e;color:#8fd3ff;border:1px solid #2f6da3;margin-left:4px}
-.cloud-status-ok{color:#8ff0c0}.cloud-status-warn{color:#ffdc85}.cloud-status-bad{color:#ffb3bc}
 </style>
 </head>
 <body>
@@ -475,15 +475,15 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
     </div>
     <div class="modal-body">
       <div class="muted" style="margin-bottom:10px;">
-        Вставьте сюда объект конфигурации Firebase (от <code>{</code> до <code>}</code>). Он выдаётся в консоли Firebase после создания проекта и веб-приложения.
+        Вставьте сюда либо JSON-объект конфигурации, либо весь скопированный код из консоли Firebase (с <code>const firebaseConfig = { ... }</code>). Планировщик сам найдёт нужные поля.
       </div>
       <textarea id="cloud-config-input" rows="8" style="width:100%;font-family:monospace;font-size:12.5px;" placeholder='{ "apiKey": "...", "authDomain": "...", "databaseURL": "...", "projectId": "...", "appId": "..." }'></textarea>
       <div class="muted small" style="margin-top:8px;">
         <strong>Как получить:</strong><br>
-        1. console.firebase.google.com → Добавить проект.<br>
-        2. Сборка → Realtime Database → Создать базу данных → тестовый режим.<br>
-        3. Вкладка Rules → заменить на <code>{"rules":{".read":true,".write":true}}</code> → Опубликовать.<br>
-        4. Шестерёнка (Project settings) → Общие → Ваши приложения → Web (</>) → скопировать объект конфига.
+        1. console.firebase.google.com → проект.<br>
+        2. Build → Realtime Database → Create Database → Start in test mode → Enable.<br>
+        3. Вкладка Rules → <code>{"rules":{".read":true,".write":true}}</code> → Publish.<br>
+        4. Шестерёнка (Project settings) → General → Your apps → Web (</>) → скопировать весь блок конфига.
       </div>
     </div>
     <div class="modal-foot">
@@ -537,6 +537,34 @@ let cloudConnected = false;
 let applyingRemote = false;
 let cloudPushTimer = null;
 
+/* ============ БАЗОВЫЕ ХЕЛПЕРЫ (ВОССТАНОВЛЕНЫ) ============ */
+function uid(){ return Math.random().toString(36).slice(2,9); }
+
+function isActiveGoing(p){
+  return !p.never && (p.status === 'confirmed' || p.status === 'tentative');
+}
+
+function countAvail(arr){
+  return (arr || []).filter(Boolean).length;
+}
+
+function statusOrder(p){
+  if (p.never) return 5;
+  const m = { confirmed: 0, tentative: 1, vacation: 2, no: 3 };
+  return m[p.status] ?? 4;
+}
+
+function setPlayersSort(col){
+  if (playersSort.col === col) playersSort.dir *= -1;
+  else { playersSort.col = col; playersSort.dir = (col === 'nick' || col === 'status') ? 1 : -1; }
+  renderPlayers();
+}
+
+function sortArrow(col){
+  if (playersSort.col !== col) return '';
+  return playersSort.dir === 1 ? ' ▲' : ' ▼';
+}
+
 /* ============ CLOUD HELPERS ============ */
 function encodeConfig(config){
   const json = JSON.stringify(config);
@@ -554,17 +582,49 @@ function decodeConfig(str){
 function parseFirebaseConfig(text){
   const trimmed = String(text||'').trim();
   if (!trimmed) return null;
+
   let candidate = trimmed;
-  const start = candidate.indexOf('{');
-  const end = candidate.lastIndexOf('}');
-  if (start !== -1 && end !== -1 && end > start){
-    candidate = candidate.slice(start, end+1);
+
+  // Если вставили полный код Firebase — вырезаем блок const firebaseConfig = { ... }
+  const m = candidate.match(/const\s+firebaseConfig\s*=\s*\{([\s\S]*?)\}\s*;?/);
+  if (m){
+    candidate = '{' + m[1] + '}';
+  } else {
+    const start = candidate.indexOf('{');
+    const end = candidate.lastIndexOf('}');
+    if (start !== -1 && end !== -1 && end > start){
+      candidate = candidate.slice(start, end+1);
+    }
   }
+
+  // Убираем комментарии
+  candidate = candidate.replace(/\/\/.*$/gm, '');
+  candidate = candidate.replace(/\/\*[\s\S]*?\*\//g, '');
+  // Добавляем кавычки к ключам без кавычек
+  candidate = candidate.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+  // Меняем одинарные кавычки значений на двойные (простая эвристика)
+  candidate = candidate.replace(/:\s*'([^']*)'/g, ': "$1"');
+  // Убираем висячие запятые
+  candidate = candidate.replace(/,\s*}/g, '}');
   candidate = candidate.replace(/;\s*$/,'').trim();
+
   try{
     const obj = JSON.parse(candidate);
     if (obj && obj.databaseURL) return obj;
   }catch(e){}
+
+  // Запасной вариант — вытащить поля регулярками
+  const dbMatch = trimmed.match(/databaseURL\s*:\s*["']([^"']+)["']/);
+  if (dbMatch){
+    const apiKey = (trimmed.match(/apiKey\s*:\s*["']([^"']+)["']/) || [])[1] || '';
+    const authDomain = (trimmed.match(/authDomain\s*:\s*["']([^"']+)["']/) || [])[1] || '';
+    const projectId = (trimmed.match(/projectId\s*:\s*["']([^"']+)["']/) || [])[1] || '';
+    const storageBucket = (trimmed.match(/storageBucket\s*:\s*["']([^"']+)["']/) || [])[1] || '';
+    const messagingSenderId = (trimmed.match(/messagingSenderId\s*:\s*["']([^"']+)["']/) || [])[1] || '';
+    const appId = (trimmed.match(/appId\s*:\s*["']([^"']+)["']/) || [])[1] || '';
+    return { apiKey, authDomain, databaseURL: dbMatch[1], projectId, storageBucket, messagingSenderId, appId };
+  }
+
   return null;
 }
 function updateCloudStatusUI(text, cls){
@@ -667,7 +727,7 @@ function connectCloudFromInput(){
   const val = document.getElementById('cloud-config-input').value;
   const cfg = parseFirebaseConfig(val);
   if (!cfg){
-    alert('Не удалось разобрать конфиг. Убедитесь, что вставили объект в фигурных скобках с полем databaseURL.');
+    alert('Не удалось разобрать конфиг. Убедитесь, что вставили объект с полем databaseURL.');
     return;
   }
   initFirebaseFromConfig(cfg);
@@ -1131,7 +1191,7 @@ function getFilteredPlayers(){
 
   let list = state.players.filter(p => {
     if (p.eyeHidden && !showHiddenEye) return false;
-    if (q && !p.nick.toLowerCase().includes(q)) return false;
+    if (q && !(p.nick||'').toLowerCase().includes(q)) return false;
     if (fStatus === 'never') { if (!p.never) return false; }
     else if (fStatus) { if (p.status !== fStatus) return false; }
 
@@ -1167,8 +1227,8 @@ function getFilteredPlayers(){
   const col = playersSort.col;
   list.sort((a, b) => {
     let cmp = 0;
-    if (col === 'nick') cmp = a.nick.localeCompare(b.nick, 'ru');
-    else if (col === 'status') cmp = statusOrder(a) - statusOrder(b) || a.nick.localeCompare(b.nick, 'ru');
+    if (col === 'nick') cmp = (a.nick||'').localeCompare(b.nick||'', 'ru');
+    else if (col === 'status') cmp = statusOrder(a) - statusOrder(b) || (a.nick||'').localeCompare(b.nick||'', 'ru');
     else if (col === 'troop') cmp = (Number(a.troopPower)||0) - (Number(b.troopPower)||0);
     else if (col === 'bm') cmp = (Number(a.bm)||0) - (Number(b.bm)||0);
     else if (col === 'furnace') cmp = furnaceRank(a.furnace) - furnaceRank(b.furnace);
@@ -2010,7 +2070,7 @@ function renderStats(){
     if (mf === 'diff') return pc > 0 && ec > 0 && mm;
     if (mf === 'none-both') return pc === 0 && ec === 0;
     return (pc === 0 && ec === 0) || (pc > 0 && ec === 0) || (pc === 0 && ec > 0) || mm;
-  }).sort((a,b) => a.nick.localeCompare(b.nick, 'ru'));
+  }).sort((a,b) => (a.nick||'').localeCompare(b.nick||'', 'ru'));
   const body = document.getElementById('stats-mismatch-body');
   if (!rows.length) {
     body.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:20px;">Расхождений нет 👍</td></tr>';
