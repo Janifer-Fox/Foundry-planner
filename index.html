@@ -179,7 +179,6 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
 
 <div id="backup-warning" class="warning-box" style="display:none;"></div>
 
-<!-- ================= TAB 1: PLAYERS ================= -->
 <div id="players" class="panel active">
   <div class="card" id="cloud-card">
     <div class="flex-between">
@@ -245,7 +244,6 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
   <div id="players-list"></div>
 </div>
 
-<!-- ================= TAB: STATS ================= -->
 <div id="stats" class="panel">
   <div class="card">
     <h3 style="margin-top:0; font-size:15px;">Общая статистика</h3>
@@ -301,7 +299,6 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
   </div>
 </div>
 
-<!-- ================= TAB 2: RATING ================= -->
 <div id="rating" class="panel">
   <div class="card">
     <div class="stat-grid" id="rating-stats"></div>
@@ -335,7 +332,6 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
   </div>
 </div>
 
-<!-- ================= TAB 3: SLOTS ================= -->
 <div id="slots" class="panel">
   <div class="card">
     <h3 style="margin-top:0; font-size:15px;">Времена (общие для опроса и ивента)</h3>
@@ -358,7 +354,6 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
   <div class="card"><h3 style="margin-top:0; font-size:15px;">Опрос: кто в какое время может</h3><div id="vote-summary"></div></div>
 </div>
 
-<!-- ================= TAB 4: BALANCE ================= -->
 <div id="balance" class="panel">
   <div class="card">
     <h3 style="margin-top:0; font-size:15px;">Формирование легионов</h3>
@@ -399,7 +394,6 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
   </div>
 </div>
 
-<!-- ================= ADD PLAYER MODAL ================= -->
 <div id="add-modal" class="modal-backdrop">
   <div class="modal">
     <div class="modal-head">
@@ -448,7 +442,6 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
   </div>
 </div>
 
-<!-- ================= EDIT PLAYER MODAL ================= -->
 <div id="edit-modal" class="modal-backdrop">
   <div class="modal">
     <div class="modal-head">
@@ -465,7 +458,6 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
   </div>
 </div>
 
-<!-- ================= CLOUD MODAL ================= -->
 <div id="cloud-modal" class="modal-backdrop">
   <div class="modal">
     <div class="modal-head">
@@ -494,7 +486,6 @@ tbody tr:hover{background:#1b3160}tbody tr.selected{background:#24406f}
   </div>
 </div>
 
-<!-- Firebase SDK (compat) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
@@ -529,7 +520,6 @@ let playersSort = { col: 'nick', dir: 1 };
 const openCards = new Set();
 let editingId = null;
 
-// Cloud variables
 let fbApp = null;
 let fbDb = null;
 let cloudConfig = null;
@@ -539,27 +529,18 @@ let cloudPushTimer = null;
 
 /* ============ БАЗОВЫЕ ХЕЛПЕРЫ ============ */
 function uid(){ return Math.random().toString(36).slice(2,9); }
-
-function isActiveGoing(p){
-  return !p.never && (p.status === 'confirmed' || p.status === 'tentative');
-}
-
-function countAvail(arr){
-  return (arr || []).filter(Boolean).length;
-}
-
+function isActiveGoing(p){ return !p.never && (p.status === 'confirmed' || p.status === 'tentative'); }
+function countAvail(arr){ return (arr || []).filter(Boolean).length; }
 function statusOrder(p){
   if (p.never) return 5;
   const m = { confirmed: 0, tentative: 1, vacation: 2, no: 3 };
   return m[p.status] ?? 4;
 }
-
 function setPlayersSort(col){
   if (playersSort.col === col) playersSort.dir *= -1;
   else { playersSort.col = col; playersSort.dir = (col === 'nick' || col === 'status') ? 1 : -1; }
   renderPlayers();
 }
-
 function sortArrow(col){
   if (playersSort.col !== col) return '';
   return playersSort.dir === 1 ? ' ▲' : ' ▼';
@@ -567,12 +548,10 @@ function sortArrow(col){
 
 /* ============ SCROLL / TAB HELPERS ============ */
 let scrollPreserveDepth = 0;
-
 function isPlayersActive(){
   const p = document.getElementById('players');
   return !!(p && p.classList.contains('active'));
 }
-
 function captureScrollState(){
   const wrap = document.querySelector('#players-list .table-wrap');
   return {
@@ -581,39 +560,28 @@ function captureScrollState(){
     playersActive: isPlayersActive()
   };
 }
-
 function restoreScrollState(pos){
   if (!pos) return;
   const apply = () => {
     if (pos.playersActive && isPlayersActive()){
       const wrap = document.querySelector('#players-list .table-wrap');
-      if (wrap && typeof pos.wrapY === 'number'){
-        wrap.scrollTop = pos.wrapY;
-      }
+      if (wrap && typeof pos.wrapY === 'number') wrap.scrollTop = pos.wrapY;
     }
-    if (typeof pos.winY === 'number'){
-      window.scrollTo(0, pos.winY);
-    }
+    if (typeof pos.winY === 'number') window.scrollTo(0, pos.winY);
   };
   apply();
-  requestAnimationFrame(() => {
-    apply();
-    requestAnimationFrame(apply);
-  });
+  requestAnimationFrame(() => { apply(); requestAnimationFrame(apply); });
 }
-
 function withScrollPreserved(fn){
   if (scrollPreserveDepth > 0) return fn();
   const pos = captureScrollState();
   scrollPreserveDepth++;
-  try {
-    return fn();
-  } finally {
+  try { return fn(); }
+  finally {
     scrollPreserveDepth--;
     if (scrollPreserveDepth === 0) restoreScrollState(pos);
   }
 }
-
 function activateTab(tabName, save){
   const tabEl = document.querySelector(`.tab[data-tab="${tabName}"]`);
   const panelEl = document.getElementById(tabName);
@@ -622,11 +590,8 @@ function activateTab(tabName, save){
   document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
   tabEl.classList.add('active');
   panelEl.classList.add('active');
-  if (save){
-    try{ localStorage.setItem(ACTIVE_TAB_KEY, tabName); }catch(e){}
-  }
+  if (save){ try{ localStorage.setItem(ACTIVE_TAB_KEY, tabName); }catch(e){} }
 }
-
 function getSavedTab(){
   try{
     const t = localStorage.getItem(ACTIVE_TAB_KEY);
@@ -634,7 +599,6 @@ function getSavedTab(){
   }catch(e){}
   return null;
 }
-
 function stableStringify(obj){
   if (obj === null || typeof obj !== 'object') return JSON.stringify(obj);
   if (Array.isArray(obj)) return '[' + obj.map(stableStringify).join(',') + ']';
@@ -660,8 +624,14 @@ function parseFirebaseConfig(text){
   const trimmed = String(text||'').trim();
   if (!trimmed) return null;
 
-  let candidate = trimmed;
+  // 1. Сначала пробуем как чистый JSON (как на скриншоте)
+  try{
+    const direct = JSON.parse(trimmed);
+    if (direct && direct.databaseURL) return direct;
+  }catch(e){}
 
+  // 2. Если вставлен полный код Firebase — вырезаем объект
+  let candidate = trimmed;
   const m = candidate.match(/const\s+firebaseConfig\s*=\s*\{([\s\S]*?)\}\s*;?/);
   if (m){
     candidate = '{' + m[1] + '}';
@@ -673,10 +643,14 @@ function parseFirebaseConfig(text){
     }
   }
 
-  candidate = candidate.replace(/\/\/.*$/gm, '');
+  // 3. Убираем комментарии, НЕ трогая https:// и http://
+  candidate = candidate.replace(/(^|[^:])\/\/.*$/gm, '$1');
   candidate = candidate.replace(/\/\*[\s\S]*?\*\//g, '');
+  // 4. Ключи без кавычек → в кавычки
   candidate = candidate.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+  // 5. Одинарные кавычки значений → в двойные
   candidate = candidate.replace(/:\s*'([^']*)'/g, ': "$1"');
+  // 6. Висячие запятые и точка с запятой
   candidate = candidate.replace(/,\s*}/g, '}');
   candidate = candidate.replace(/;\s*$/,'').trim();
 
@@ -685,15 +659,23 @@ function parseFirebaseConfig(text){
     if (obj && obj.databaseURL) return obj;
   }catch(e){}
 
-  const dbMatch = trimmed.match(/databaseURL\s*:\s*["']([^"']+)["']/);
+  // 7. Запасной вариант — регулярки (учитывают кавычки вокруг ключей)
+  const dbMatch = trimmed.match(/["']?databaseURL["']?\s*:\s*["']([^"']+)["']/);
   if (dbMatch){
-    const apiKey = (trimmed.match(/apiKey\s*:\s*["']([^"']+)["']/) || [])[1] || '';
-    const authDomain = (trimmed.match(/authDomain\s*:\s*["']([^"']+)["']/) || [])[1] || '';
-    const projectId = (trimmed.match(/projectId\s*:\s*["']([^"']+)["']/) || [])[1] || '';
-    const storageBucket = (trimmed.match(/storageBucket\s*:\s*["']([^"']+)["']/) || [])[1] || '';
-    const messagingSenderId = (trimmed.match(/messagingSenderId\s*:\s*["']([^"']+)["']/) || [])[1] || '';
-    const appId = (trimmed.match(/appId\s*:\s*["']([^"']+)["']/) || [])[1] || '';
-    return { apiKey, authDomain, databaseURL: dbMatch[1], projectId, storageBucket, messagingSenderId, appId };
+    const get = key => {
+      const re = new RegExp(`["']?${key}["']?\\s*:\\s*["']([^"']+)["']`);
+      const mm = trimmed.match(re);
+      return mm ? mm[1] : '';
+    };
+    return {
+      apiKey: get('apiKey'),
+      authDomain: get('authDomain'),
+      databaseURL: dbMatch[1],
+      projectId: get('projectId'),
+      storageBucket: get('storageBucket'),
+      messagingSenderId: get('messagingSenderId'),
+      appId: get('appId')
+    };
   }
 
   return null;
@@ -701,13 +683,8 @@ function parseFirebaseConfig(text){
 function updateCloudStatusUI(text, cls){
   const el = document.getElementById('cloud-status');
   const pill = document.getElementById('cloud-status-pill');
-  if (el){
-    el.textContent = text;
-    el.className = 'muted ' + (cls || '');
-  }
-  if (pill){
-    pill.innerHTML = text;
-  }
+  if (el){ el.textContent = text; el.className = 'muted ' + (cls || ''); }
+  if (pill){ pill.innerHTML = text; }
   const btnLeader = document.getElementById('btn-leader-link');
   const btnPush = document.getElementById('btn-cloud-push');
   if (btnLeader) btnLeader.disabled = !cloudConnected;
@@ -729,10 +706,7 @@ function initFirebaseFromConfig(config){
     return;
   }
   try{
-    if (fbApp){
-      try{ fbApp.delete(); }catch(e){}
-      fbApp = null; fbDb = null;
-    }
+    if (fbApp){ try{ fbApp.delete(); }catch(e){} fbApp = null; fbDb = null; }
     fbApp = firebase.initializeApp(config);
     fbDb = firebase.database();
     cloudConfig = config;
@@ -751,11 +725,8 @@ function attachCloudListener(){
     if (applyingRemote) return;
     const val = snap.val();
     if (!val){
-      if (state.players && state.players.length){
-        pushToCloud(true);
-      } else {
-        updateCloudStatusUI('☁️ Облако пустое — данные появятся после первого сохранения', 'cloud-status-warn');
-      }
+      if (state.players && state.players.length) pushToCloud(true);
+      else updateCloudStatusUI('☁️ Облако пустое — данные появятся после первого сохранения', 'cloud-status-warn');
       return;
     }
     const incoming = normalizeStateObj(val);
@@ -771,9 +742,7 @@ function attachCloudListener(){
       saveLocalOnly();
       renderAll();
       updateCloudStatusUI('☁️ Синхронизировано с облаком', 'cloud-status-ok');
-    } finally {
-      applyingRemote = false;
-    }
+    } finally { applyingRemote = false; }
   }, err => {
     updateCloudStatusUI('⚠️ Ошибка облака: ' + err.message, 'cloud-status-bad');
   });
@@ -792,15 +761,9 @@ function pushToCloud(force){
 function scheduleCloudPush(){
   if (!cloudConnected) return;
   clearTimeout(cloudPushTimer);
-  cloudPushTimer = setTimeout(() => {
-    if (!cloudConnected) return;
-    pushToCloud(false);
-  }, 800);
+  cloudPushTimer = setTimeout(() => { if (cloudConnected) pushToCloud(false); }, 800);
 }
-function manualCloudPush(){
-  if (!cloudConnected) return;
-  pushToCloud(true);
-}
+function manualCloudPush(){ if (cloudConnected) pushToCloud(true); }
 function connectCloudFromInput(){
   const val = document.getElementById('cloud-config-input').value;
   const cfg = parseFirebaseConfig(val);
@@ -827,9 +790,7 @@ function openCloudModal(){
   else ta.value = '';
   document.getElementById('cloud-modal').classList.add('open');
 }
-function closeCloudModal(){
-  document.getElementById('cloud-modal').classList.remove('open');
-}
+function closeCloudModal(){ document.getElementById('cloud-modal').classList.remove('open'); }
 function copyLeaderLink(){
   if (!cloudConfig) return;
   const code = encodeConfig(cloudConfig);
@@ -848,9 +809,7 @@ function applyHashConfigIfAny(){
   const cfg = getConfigFromHash();
   if (cfg && cfg.databaseURL){
     saveCloudConfigLocal(cfg);
-    if (history.replaceState){
-      history.replaceState(null, '', location.pathname + location.search);
-    }
+    if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
     return cfg;
   }
   return null;
@@ -871,11 +830,7 @@ function toggleEye(id, btn){
     const container = btn.closest('tr, .player-card');
     if (container){
       container.classList.add('row-slide-down');
-      setTimeout(() => {
-        p.eyeHidden = true;
-        saveState();
-        renderAll();
-      }, 260);
+      setTimeout(() => { p.eyeHidden = true; saveState(); renderAll(); }, 260);
       return;
     }
   }
@@ -887,8 +842,7 @@ function toggleMasterEye(){
   if (!state.players.length) return;
   const allHidden = state.players.every(p => p.eyeHidden);
   state.players.forEach(p => { p.eyeHidden = !allHidden; });
-  saveState();
-  renderAll();
+  saveState(); renderAll();
 }
 function updateMasterEyeUI(){
   const btn = document.getElementById('master-eye-btn');
@@ -899,9 +853,7 @@ function updateMasterEyeUI(){
   const allHidden = total > 0 && hidden === total;
   btn.innerHTML = `${allHidden ? EYE_OPEN_SVG : EYE_CLOSED_SVG}<span>${allHidden ? 'Открыть всех' : 'Скрыть всех'}</span>`;
   btn.title = allHidden ? 'Открыть всех игроков обратно' : 'Скрыть всех игроков (они всё равно учитываются)';
-  if (wrap){
-    wrap.innerHTML = hidden > 0 ? ` · <span class="badge b-eye" title="Скрыто глазом">👁 ${hidden}</span>` : '';
-  }
+  if (wrap) wrap.innerHTML = hidden > 0 ? ` · <span class="badge b-eye" title="Скрыто глазом">👁 ${hidden}</span>` : '';
 }
 
 /* ============ NUMBER / BM HELPERS ============ */
@@ -947,9 +899,7 @@ function parseTroop(v){
     const parts = s.split(',');
     if (parts.length === 2 && parts[1].length <= 2) s = parts[0] + '.' + parts[1];
     else s = parts.join('');
-  } else {
-    s = s.replace(/,/g, '');
-  }
+  } else s = s.replace(/,/g, '');
   const n = Number(s);
   return isFinite(n) ? Math.max(0, n) : 0;
 }
@@ -1010,9 +960,7 @@ function slotsDots(arr, titlePrefix, playerId, which){
     const short = String(t).replace(/:00$/,'').replace(/^0/,'');
     const cls = `slot-dot ${on?'on':''}${clickable?' clickable':''}`;
     const title = `${titlePrefix||''}${t}${clickable?' — клик вкл/выкл':''}`;
-    if (clickable) {
-      return `<span class="${cls}" title="${title}" onclick="event.stopPropagation(); toggleSlot('${playerId}',${i},'${which}')">${short}</span>`;
-    }
+    if (clickable) return `<span class="${cls}" title="${title}" onclick="event.stopPropagation(); toggleSlot('${playerId}',${i},'${which}')">${short}</span>`;
     return `<span class="${cls}" title="${title}">${short}</span>`;
   }).join('')}</div>`;
 }
@@ -1060,9 +1008,7 @@ function saveLocalOnly(){
 }
 function saveState(){
   saveLocalOnly();
-  if (cloudConnected && !applyingRemote){
-    scheduleCloudPush();
-  }
+  if (cloudConnected && !applyingRemote) scheduleCloudPush();
 }
 function loadState(){
   try{
@@ -1154,7 +1100,7 @@ function furnaceRank(f){
 }
 function priorityTroop(p){ return (Number(p.troopPower) || 0) * (p.dm ? 1.05 : 1); }
 
-/* ============ ADD PLAYER MODAL ============ */
+/* ============ ADD PLAYER ============ */
 function openAddModal(){
   renderAddAvail();
   document.getElementById('add-modal').classList.add('open');
@@ -1185,21 +1131,16 @@ function resetAddForm(){
 function renderAddAvail(){
   const wrap = document.getElementById('add-avail-wrap');
   wrap.innerHTML =
-    state.slots.map((s,i) =>
-      `<label class="chip"><input type="checkbox" id="add-avail-${i}" onchange="onAddAvailChange(this.checked)"> 🕒 ${s}</label>`
-    ).join('') +
+    state.slots.map((s,i) => `<label class="chip"><input type="checkbox" id="add-avail-${i}" onchange="onAddAvailChange(this.checked)"> 🕒 ${s}</label>`).join('') +
     `<label class="chip nev"><input type="checkbox" id="add-avail-never" onchange="onAddNeverChange(this.checked)"> 🚫 Не идёт вообще</label>`;
   const wrapE = document.getElementById('add-avail-event-wrap');
-  wrapE.innerHTML =
-    state.slots.map((s,i) =>
-      `<label class="chip"><input type="checkbox" id="add-avail-event-${i}" onchange="onAddAvailChange(this.checked)"> 🕒 ${s}</label>`
-    ).join('');
+  wrapE.innerHTML = state.slots.map((s,i) => `<label class="chip"><input type="checkbox" id="add-avail-event-${i}" onchange="onAddAvailChange(this.checked)"> 🕒 ${s}</label>`).join('');
 }
 function onAddAvailChange(checked){
   if (checked){ const nev = document.getElementById('add-avail-never'); if (nev) nev.checked = false; }
 }
 function onAddNeverChange(checked){
-  if (checked) {
+  if (checked){
     [0,1,2,3].forEach(i => {
       const el = document.getElementById('add-avail-'+i); if (el) el.checked = false;
       const elE = document.getElementById('add-avail-event-'+i); if (elE) elE.checked = false;
@@ -1215,12 +1156,10 @@ function addPlayer(){
   }
   const never = document.getElementById('add-avail-never')?.checked || false;
   const avail = never ? [false,false,false,false] : [0,1,2,3].map(i => {
-    const el = document.getElementById('add-avail-'+i);
-    return el ? el.checked : false;
+    const el = document.getElementById('add-avail-'+i); return el ? el.checked : false;
   });
   const availEvent = never ? [false,false,false,false] : [0,1,2,3].map(i => {
-    const el = document.getElementById('add-avail-event-'+i);
-    return el ? el.checked : false;
+    const el = document.getElementById('add-avail-event-'+i); return el ? el.checked : false;
   });
   state.players.push({
     id: uid(), nick,
@@ -1242,7 +1181,6 @@ function addPlayer(){
   saveState(); renderAll();
 }
 
-/* ============ VIEW TOGGLE ============ */
 function setPlayersView(v){
   playersView = v;
   document.getElementById('btn-view-table').classList.toggle('active', v === 'table');
@@ -1250,7 +1188,6 @@ function setPlayersView(v){
   renderPlayers();
 }
 
-/* ============ RENDER PLAYERS ============ */
 function getFilteredPlayers(){
   const q = document.getElementById('search-nick').value.toLowerCase();
   const fStatus = document.getElementById('filter-status').value;
@@ -1268,21 +1205,14 @@ function getFilteredPlayers(){
     if (fTime !== 'all') {
       const explicitNonGoing = (fStatus === 'no' || fStatus === 'vacation' || fStatus === 'never');
       if (!explicitNonGoing && !isActiveGoing(p)) return false;
-      if (fTime === 'notime') {
-        if (countAvail(p.avail) > 0 || countAvail(p.availEvent) > 0) return false;
-      } else if (fTime === 'notime-poll') {
-        if (countAvail(p.avail) > 0) return false;
-      } else if (fTime === 'notime-event') {
-        if (countAvail(p.availEvent) > 0) return false;
-      } else if (fTime === 'has-time') {
-        if (countAvail(p.avail) === 0 && countAvail(p.availEvent) === 0) return false;
-      } else if (fTime === 'has-event') {
-        if (countAvail(p.availEvent) === 0) return false;
-      } else if (fTime === 'multi') {
-        if (countAvail(p.avail) < 2) return false;
-      } else if (fTime === 'mismatch') {
-        if (!availMismatch(p)) return false;
-      } else {
+      if (fTime === 'notime') { if (countAvail(p.avail) > 0 || countAvail(p.availEvent) > 0) return false; }
+      else if (fTime === 'notime-poll') { if (countAvail(p.avail) > 0) return false; }
+      else if (fTime === 'notime-event') { if (countAvail(p.availEvent) > 0) return false; }
+      else if (fTime === 'has-time') { if (countAvail(p.avail) === 0 && countAvail(p.availEvent) === 0) return false; }
+      else if (fTime === 'has-event') { if (countAvail(p.availEvent) === 0) return false; }
+      else if (fTime === 'multi') { if (countAvail(p.avail) < 2) return false; }
+      else if (fTime === 'mismatch') { if (!availMismatch(p)) return false; }
+      else {
         const idx = Number(fTime);
         if (!p.avail || !p.avail[idx]) return false;
       }
@@ -1364,9 +1294,7 @@ function renderPlayersTable(filtered, list){
       </td>
       <td>
         <select class="status-select ${st.cls}" onchange="quickStatus('${p.id}', this.value)">
-          ${Object.entries(STATUS).map(([k,v]) =>
-            `<option value="${k}" ${p.status===k?'selected':''}>${v.label}</option>`
-          ).join('')}
+          ${Object.entries(STATUS).map(([k,v]) => `<option value="${k}" ${p.status===k?'selected':''}>${v.label}</option>`).join('')}
         </select>
       </td>
       <td class="num num-strong">${fmtNumRu(p.troopPower)}</td>
@@ -1376,9 +1304,7 @@ function renderPlayersTable(filtered, list){
       <td>${slotsDots(p.avail, 'Опрос: ', p.id, 'avail')}</td>
       <td>${slotsDots(p.availEvent, 'Литейная: ', p.id, 'availEvent')}</td>
       <td>${leg}</td>
-      <td class="actions-cell">
-        <button class="sm icon" onclick="openEditModal('${p.id}')" title="Редактировать">✎</button>
-      </td>
+      <td class="actions-cell"><button class="sm icon" onclick="openEditModal('${p.id}')" title="Редактировать">✎</button></td>
     </tr>`;
   }).join('');
 
@@ -1393,8 +1319,8 @@ function renderPlayersTable(filtered, list){
             <th style="cursor:pointer;" onclick="setPlayersSort('bm')">БМ${sortArrow('bm')}</th>
             <th style="cursor:pointer;" onclick="setPlayersSort('furnace')">Топка${sortArrow('furnace')}</th>
             <th title="Пехота / Копья / Луки">П/К/Л</th>
-            <th style="cursor:pointer;" title="Опрос от лидера — клик сортировка" onclick="setPlayersSort('poll')">Опрос${sortArrow('poll')}</th>
-            <th style="cursor:pointer;" title="Литейная — клик сортировка" onclick="setPlayersSort('event')">Литейная${sortArrow('event')}</th>
+            <th style="cursor:pointer;" onclick="setPlayersSort('poll')">Опрос${sortArrow('poll')}</th>
+            <th style="cursor:pointer;" onclick="setPlayersSort('event')">Литейная${sortArrow('event')}</th>
             <th style="cursor:pointer;" onclick="setPlayersSort('legion')">Легион${sortArrow('legion')}</th>
             <th></th>
           </tr>
@@ -1443,21 +1369,11 @@ function renderPlayersCards(filtered, list){
             <div class="detail-field"><label>Ник</label><input id="inp-${p.id}-nick" value="${p.nick}" onchange="upd('${p.id}','nick',this.value)"></div>
             <div class="detail-field"><label>Сила войска</label><input id="inp-${p.id}-troopPower" value="${p.troopPower}" onchange="upd('${p.id}','troopPower',parseTroop(this.value))"></div>
             <div class="detail-field"><label>БМ</label><input id="inp-${p.id}-bm" value="${fmtBmInput(p.bm)}" onchange="upd('${p.id}','bm',parseBm(this.value))"></div>
-            <div class="detail-field"><label>Топка / FC</label>
-              <select id="inp-${p.id}-furnace" onchange="upd('${p.id}','furnace',this.value)">${fillFurnaceOpts(p.furnace)}</select>
-            </div>
-            <div class="detail-field"><label>Пехота</label>
-              <select onchange="upd('${p.id}','ci',Number(this.value))">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.ci===n?'selected':''}>${n}</option>`).join('')}</select>
-            </div>
-            <div class="detail-field"><label>Копья</label>
-              <select onchange="upd('${p.id}','cl',Number(this.value))">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.cl===n?'selected':''}>${n}</option>`).join('')}</select>
-            </div>
-            <div class="detail-field"><label>Луки</label>
-              <select onchange="upd('${p.id}','cm',Number(this.value))">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.cm===n?'selected':''}>${n}</option>`).join('')}</select>
-            </div>
-            <div class="detail-field"><label>Подтвердил в личке</label>
-              <label class="chip" style="width:fit-content;"><input type="checkbox" ${p.dm?'checked':''} onchange="upd('${p.id}','dm',this.checked)"> ★ DM</label>
-            </div>
+            <div class="detail-field"><label>Топка / FC</label><select id="inp-${p.id}-furnace" onchange="upd('${p.id}','furnace',this.value)">${fillFurnaceOpts(p.furnace)}</select></div>
+            <div class="detail-field"><label>Пехота</label><select onchange="upd('${p.id}','ci',Number(this.value))">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.ci===n?'selected':''}>${n}</option>`).join('')}</select></div>
+            <div class="detail-field"><label>Копья</label><select onchange="upd('${p.id}','cl',Number(this.value))">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.cl===n?'selected':''}>${n}</option>`).join('')}</select></div>
+            <div class="detail-field"><label>Луки</label><select onchange="upd('${p.id}','cm',Number(this.value))">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${p.cm===n?'selected':''}>${n}</option>`).join('')}</select></div>
+            <div class="detail-field"><label>Подтвердил в личке</label><label class="chip" style="width:fit-content;"><input type="checkbox" ${p.dm?'checked':''} onchange="upd('${p.id}','dm',this.checked)"> ★ DM</label></div>
           </div>
           <div style="margin-bottom:8px;">
             <label style="font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase;">1. Опрос (от лидера): когда может</label>
@@ -1510,8 +1426,7 @@ function setStatusAndClose(id, status){
 function quickStatus(id, status){
   const p = state.players.find(x=>x.id===id);
   if (!p) return;
-  p.status = status;
-  p.never = false;
+  p.status = status; p.never = false;
   saveState();
   renderPlayers();
 }
@@ -1532,10 +1447,7 @@ function updNever(id, val){
   const p = state.players.find(x=>x.id===id);
   if (!p) return;
   p.never = val;
-  if (val) {
-    p.avail = [false,false,false,false];
-    p.availEvent = [false,false,false,false];
-  }
+  if (val){ p.avail = [false,false,false,false]; p.availEvent = [false,false,false,false]; }
   saveState(); renderAll();
 }
 function removePlayer(id){
@@ -1607,7 +1519,7 @@ function saveEditModal(){
   p.vacFrom = document.getElementById('e-vac-from').value;
   p.vacTo = document.getElementById('e-vac-to').value;
   p.never = document.getElementById('e-never').checked;
-  if (p.never) {
+  if (p.never){
     p.avail = [false,false,false,false];
     p.availEvent = [false,false,false,false];
   } else {
@@ -2213,21 +2125,13 @@ function renderAll(){
 
 /* ============ TABS ============ */
 document.querySelectorAll('.tab').forEach(t => {
-  t.addEventListener('click', () => {
-    activateTab(t.dataset.tab, true);
-  });
+  t.addEventListener('click', () => { activateTab(t.dataset.tab, true); });
 });
 
 /* ============ MODAL EVENTS ============ */
-document.getElementById('add-modal').addEventListener('click', e => {
-  if (e.target.id === 'add-modal') closeAddModal();
-});
-document.getElementById('edit-modal').addEventListener('click', e => {
-  if (e.target.id === 'edit-modal') closeEditModal();
-});
-document.getElementById('cloud-modal').addEventListener('click', e => {
-  if (e.target.id === 'cloud-modal') closeCloudModal();
-});
+document.getElementById('add-modal').addEventListener('click', e => { if (e.target.id === 'add-modal') closeAddModal(); });
+document.getElementById('edit-modal').addEventListener('click', e => { if (e.target.id === 'edit-modal') closeEditModal(); });
+document.getElementById('cloud-modal').addEventListener('click', e => { if (e.target.id === 'cloud-modal') closeCloudModal(); });
 document.getElementById('add-modal').addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'date'){
     e.preventDefault(); addPlayer();
@@ -2241,7 +2145,6 @@ const savedTab = getSavedTab();
 if (savedTab) activateTab(savedTab, false);
 renderAll();
 
-// Cloud init
 const hashCfg = applyHashConfigIfAny();
 const savedCfg = loadCloudConfigLocal();
 const initialCfg = hashCfg || savedCfg;
